@@ -53,7 +53,7 @@ A transparent, verifiable online voting system for the Central Student Associati
 
 ### Prerequisites
 
-- Node.js 22+ and pnpm
+- Node.js 22.22.1+ (or 24+) and pnpm
 - PostgreSQL database (or Docker)
 - Microsoft Entra ID (Azure AD) application credentials
 
