@@ -62,3 +62,51 @@ test("an admin filters the audit log and exports it", async ({
 		"All actions",
 	);
 });
+
+test("deleting an election hides it but keeps its audit log", async ({
+	page,
+	signInAs,
+}) => {
+	const election = await createElection();
+	await db.auditLog.create({
+		data: {
+			electionId: election.id,
+			action: "ballot.created",
+			details: { title: "President" },
+		},
+	});
+	const admin = await signInAs("ADMIN");
+
+	await page.goto("/admin");
+	page.once("dialog", (dialog) => {
+		expect(dialog.message()).toContain("audit log are kept");
+		void dialog.accept();
+	});
+	await page.getByRole("button", { name: `Delete ${election.name}` }).click();
+	await expect(
+		page.getByRole("button", { name: `Delete ${election.name}` }),
+	).toHaveCount(0);
+	await expect
+		.poll(
+			async () =>
+				(await db.election.findUniqueOrThrow({ where: { id: election.id } }))
+					.deletedAt,
+		)
+		.not.toBeNull();
+
+	// Its admin page is gone, but its history is still in the audit log
+	await page.goto(`/admin/${election.id}`);
+	await expect(page.getByText("This page could not be found.")).toBeVisible();
+
+	await page.goto("/admin/audit");
+	await page.getByRole("combobox", { name: "Election" }).click();
+	await page
+		.getByRole("option", { name: `${election.name} (deleted)` })
+		.click();
+	const rows = page.getByRole("row").filter({ hasText: election.name });
+	await expect(rows).toHaveCount(2);
+	// Newest first: the deletion, and who did it
+	await expect(rows.first()).toContainText("ELECTION DELETE");
+	await expect(rows.first()).toContainText("(deleted)");
+	await expect(rows.first()).toContainText(admin.email ?? "");
+});

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { notDeleted } from "@/lib/elections/queries";
 import {
 	createTRPCRouter,
 	protectedProcedure,
@@ -16,6 +17,7 @@ export const electionRouter = createTRPCRouter({
 	 */
 	getAll: publicProcedure.query(async ({ ctx }) => {
 		return ctx.db.election.findMany({
+			where: notDeleted,
 			orderBy: { startTime: "desc" },
 			include: {
 				ballots: {
@@ -34,6 +36,7 @@ export const electionRouter = createTRPCRouter({
 		const now = new Date();
 		return ctx.db.election.findMany({
 			where: {
+				...notDeleted,
 				isActive: true,
 				startTime: { lte: now },
 				endTime: { gte: now },
@@ -54,8 +57,8 @@ export const electionRouter = createTRPCRouter({
 	getById: publicProcedure
 		.input(z.object({ id: z.string() }))
 		.query(async ({ ctx, input }) => {
-			return ctx.db.election.findUnique({
-				where: { id: input.id },
+			return ctx.db.election.findFirst({
+				where: { id: input.id, ...notDeleted },
 				include: {
 					ballots: {
 						include: {
@@ -72,7 +75,7 @@ export const electionRouter = createTRPCRouter({
 	getMyElections: protectedProcedure.query(async ({ ctx }) => {
 		// Find elections where user is an eligible voter
 		const eligibleVoters = await ctx.db.eligibleVoter.findMany({
-			where: { email: ctx.session.user.email ?? "" },
+			where: { email: ctx.session.user.email ?? "", election: notDeleted },
 			include: {
 				election: {
 					include: {

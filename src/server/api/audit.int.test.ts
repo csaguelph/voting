@@ -24,8 +24,7 @@ const upcoming = () =>
  * leave an audit entry saying what happened and who did it.
  *
  * Not covered: settings.updateQuorum (global, but audit entries must belong
- * to an election) and admin.deleteElection (its audit entries are deleted
- * with it). Votes and results are covered in their own test files.
+ * to an election). Votes and results are covered in their own test files.
  */
 const cases: Record<string, Case> = {
 	"admin.createElection": {
@@ -44,6 +43,14 @@ const cases: Record<string, Case> = {
 		run: async (c) => {
 			const e = await upcoming();
 			await c.admin.updateElection({ id: e.id, name: "Renamed" });
+			return e.id;
+		},
+	},
+	"admin.deleteElection": {
+		action: "ELECTION_DELETE",
+		run: async (c) => {
+			const e = await upcoming();
+			await c.admin.deleteElection({ id: e.id });
 			return e.id;
 		},
 	},

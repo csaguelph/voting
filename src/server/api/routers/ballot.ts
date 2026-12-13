@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { isValidCollege } from "@/lib/constants/colleges";
+import { assertElectionNotDeleted, notDeleted } from "@/lib/elections/queries";
 import { invalidateCachedResults } from "@/lib/results/invalidate";
 import {
 	adminProcedure,
@@ -20,7 +21,7 @@ export const ballotRouter = createTRPCRouter({
 		.input(z.object({ electionId: z.string() }))
 		.query(async ({ ctx, input }) => {
 			return ctx.db.ballot.findMany({
-				where: { electionId: input.electionId },
+				where: { electionId: input.electionId, election: notDeleted },
 				include: {
 					candidates: {
 						orderBy: { createdAt: "asc" },
@@ -39,8 +40,8 @@ export const ballotRouter = createTRPCRouter({
 	getById: protectedProcedure
 		.input(z.object({ id: z.string() }))
 		.query(async ({ ctx, input }) => {
-			const ballot = await ctx.db.ballot.findUnique({
-				where: { id: input.id },
+			const ballot = await ctx.db.ballot.findFirst({
+				where: { id: input.id, election: notDeleted },
 				include: {
 					candidates: {
 						orderBy: { createdAt: "asc" },
@@ -82,6 +83,8 @@ export const ballotRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
+			await assertElectionNotDeleted(ctx.db, input.electionId);
+
 			// Validate college for DIRECTOR ballots
 			if (input.type === "DIRECTOR") {
 				if (!input.college) {
@@ -175,6 +178,7 @@ export const ballotRouter = createTRPCRouter({
 					message: "Ballot not found",
 				});
 			}
+			await assertElectionNotDeleted(ctx.db, existingBallot.electionId);
 
 			// Validate college if updating DIRECTOR ballot
 			if (existingBallot.type === "DIRECTOR" && input.college) {
@@ -265,6 +269,7 @@ export const ballotRouter = createTRPCRouter({
 					message: "Ballot not found",
 				});
 			}
+			await assertElectionNotDeleted(ctx.db, ballot.electionId);
 
 			// Prevent deletion if votes exist
 			if (ballot._count.votes > 0) {
@@ -326,6 +331,7 @@ export const ballotRouter = createTRPCRouter({
 					message: "Ballot not found",
 				});
 			}
+			await assertElectionNotDeleted(ctx.db, ballot.electionId);
 
 			const candidate = await ctx.db.candidate.create({
 				data: {
@@ -385,6 +391,10 @@ export const ballotRouter = createTRPCRouter({
 					message: "Candidate not found",
 				});
 			}
+			await assertElectionNotDeleted(
+				ctx.db,
+				existingCandidate.ballot.electionId,
+			);
 
 			const candidate = await ctx.db.candidate.update({
 				where: { id: input.id },
@@ -447,6 +457,10 @@ export const ballotRouter = createTRPCRouter({
 					message: "Candidate not found",
 				});
 			}
+			await assertElectionNotDeleted(
+				ctx.db,
+				existingCandidate.ballot.electionId,
+			);
 
 			const candidate = await ctx.db.candidate.update({
 				where: { id: input.id },
@@ -507,6 +521,7 @@ export const ballotRouter = createTRPCRouter({
 					message: "Candidate not found",
 				});
 			}
+			await assertElectionNotDeleted(ctx.db, candidate.ballot.electionId);
 
 			// Once voting has opened, a vote being submitted could still rank this
 			// candidate after the check below, so withdrawal is the only option
@@ -579,6 +594,8 @@ export const ballotRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
+			await assertElectionNotDeleted(ctx.db, input.electionId);
+
 			// Update all ballot orders in a transaction
 			await ctx.db.$transaction(
 				input.ballotOrders.map((ballot) =>

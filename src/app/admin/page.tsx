@@ -69,8 +69,13 @@ export default function AdminDashboardPage() {
 		createMutation.mutate(data);
 	};
 
-	const handleDelete = (id: string, electionName: string) => {
-		if (confirm(`Are you sure you want to delete "${electionName}"?`)) {
+	const handleDelete = (id: string, electionName: string, votes: number) => {
+		const message = [
+			`Delete "${electionName}"?`,
+			"It will disappear from the dashboard and voting in it will stop. It can't be edited afterwards.",
+			`Its ${votes} vote(s), voters list, ballots and audit log are kept for the record.`,
+		].join("\n\n");
+		if (confirm(message)) {
 			deleteMutation.mutate({ id });
 		}
 	};
@@ -171,7 +176,13 @@ export default function AdminDashboardPage() {
 									<Button
 										variant="outline"
 										size="sm"
-										onClick={() => handleDelete(election.id, election.name)}
+										onClick={() =>
+											handleDelete(
+												election.id,
+												election.name,
+												election._count.votes,
+											)
+										}
 										disabled={deleteMutation.isPending}
 										aria-label={`Delete ${election.name}`}
 									>

@@ -46,9 +46,15 @@ export const reportRouter = createTRPCRouter({
 				where: {
 					electionId_email: { electionId: input.electionId, email },
 				},
-				select: { id: true, firstName: true, lastName: true, email: true },
+				select: {
+					id: true,
+					firstName: true,
+					lastName: true,
+					email: true,
+					election: { select: { deletedAt: true } },
+				},
 			});
-			if (!voter) {
+			if (!voter || voter.election.deletedAt) {
 				throw new TRPCError({
 					code: "FORBIDDEN",
 					message: "You are not registered to vote in this election",

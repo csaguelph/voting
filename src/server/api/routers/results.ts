@@ -2,8 +2,10 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
+	assertElectionNotDeleted,
 	buildCollegeEligibleMap,
 	buildCollegeVotedMap,
+	notDeleted,
 } from "@/lib/elections/queries";
 import { invalidateCachedResults } from "@/lib/results/invalidate";
 import {
@@ -89,6 +91,8 @@ export const resultsRouter = createTRPCRouter({
 			type CachedPayload = ElectionResults & {
 				startTime: Date;
 				endTime: Date;
+				// Deleted elections' results are kept, but only admins see them
+				isDeleted: boolean;
 			};
 			let cached: CachedPayload | null = null;
 			// Cache version seen before reading the database; results computed
@@ -104,6 +108,12 @@ export const resultsRouter = createTRPCRouter({
 				console.error("[results-cache] getCachedElectionResults failed:", err);
 			}
 			if (cached) {
+				if (cached.isDeleted && !isAdmin) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Election not found",
+					});
+				}
 				const canView = isAdmin || cached.isPublished;
 				if (!canView) {
 					throw new TRPCError({
@@ -119,6 +129,12 @@ export const resultsRouter = createTRPCRouter({
 				ctx.db,
 				input.electionId,
 			);
+			if (election.deletedAt && !isAdmin) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Election not found",
+				});
+			}
 			const canView = isAdmin || election.isPublished;
 			if (!canView) {
 				throw new TRPCError({
@@ -131,6 +147,7 @@ export const resultsRouter = createTRPCRouter({
 				...results,
 				startTime: election.startTime,
 				endTime: election.endTime,
+				isDeleted: election.deletedAt !== null,
 			};
 			try {
 				if (cacheVersion !== null) {
@@ -157,8 +174,8 @@ export const resultsRouter = createTRPCRouter({
 	getResultsStatus: publicProcedure
 		.input(z.object({ electionId: z.string() }))
 		.query(async ({ ctx, input }) => {
-			const election = await ctx.db.election.findUnique({
-				where: { id: input.electionId },
+			const election = await ctx.db.election.findFirst({
+				where: { id: input.electionId, ...notDeleted },
 				select: {
 					id: true,
 					name: true,
@@ -187,8 +204,8 @@ export const resultsRouter = createTRPCRouter({
 	finalizeResults: adminProcedure
 		.input(z.object({ electionId: z.string() }))
 		.mutation(async ({ ctx, input }) => {
-			const election = await ctx.db.election.findUnique({
-				where: { id: input.electionId },
+			const election = await ctx.db.election.findFirst({
+				where: { id: input.electionId, ...notDeleted },
 			});
 
 			if (!election) {
@@ -263,8 +280,8 @@ export const resultsRouter = createTRPCRouter({
 	publishResults: adminProcedure
 		.input(z.object({ electionId: z.string() }))
 		.mutation(async ({ ctx, input }) => {
-			const election = await ctx.db.election.findUnique({
-				where: { id: input.electionId },
+			const election = await ctx.db.election.findFirst({
+				where: { id: input.electionId, ...notDeleted },
 			});
 
 			if (!election) {
@@ -325,8 +342,8 @@ export const resultsRouter = createTRPCRouter({
 	unpublishResults: adminProcedure
 		.input(z.object({ electionId: z.string() }))
 		.mutation(async ({ ctx, input }) => {
-			const election = await ctx.db.election.findUnique({
-				where: { id: input.electionId },
+			const election = await ctx.db.election.findFirst({
+				where: { id: input.electionId, ...notDeleted },
 			});
 
 			if (!election) {
@@ -390,6 +407,8 @@ export const resultsRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
+			await assertElectionNotDeleted(ctx.db, input.electionId);
+
 			const { election, results } = await computeElectionResults(
 				ctx.db,
 				input.electionId,
