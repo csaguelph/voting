@@ -108,11 +108,20 @@ export const resultsRouter = createTRPCRouter({
 				console.error("[results-cache] getCachedElectionResults failed:", err);
 			}
 			if (cached) {
-				if (cached.isDeleted && !isAdmin) {
-					throw new TRPCError({
-						code: "NOT_FOUND",
-						message: "Election not found",
+				// The cache is cleared on a best-effort basis, so it can hold
+				// results from before the election was deleted. Ask the database
+				// whether the public may still see them.
+				if (!isAdmin) {
+					const live = await ctx.db.election.findFirst({
+						where: { id: input.electionId, ...notDeleted },
+						select: { id: true },
 					});
+					if (!live) {
+						throw new TRPCError({
+							code: "NOT_FOUND",
+							message: "Election not found",
+						});
+					}
 				}
 				const canView = isAdmin || cached.isPublished;
 				if (!canView) {

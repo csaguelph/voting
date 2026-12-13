@@ -596,15 +596,23 @@ export const ballotRouter = createTRPCRouter({
 		.mutation(async ({ ctx, input }) => {
 			await assertElectionNotDeleted(ctx.db, input.electionId);
 
-			// Update all ballot orders in a transaction
-			await ctx.db.$transaction(
-				input.ballotOrders.map((ballot) =>
-					ctx.db.ballot.update({
-						where: { id: ballot.id },
+			// Update all ballot orders in a transaction. Only this election's
+			// ballots may be reordered: anything else rolls the whole change back,
+			// so another (possibly deleted) election's ballots stay as they were.
+			await ctx.db.$transaction(async (tx) => {
+				for (const ballot of input.ballotOrders) {
+					const { count } = await tx.ballot.updateMany({
+						where: { id: ballot.id, electionId: input.electionId },
 						data: { order: ballot.order },
-					}),
-				),
-			);
+					});
+					if (count === 0) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message: "One of these ballots isn't in this election",
+						});
+					}
+				}
+			});
 
 			// Log to audit
 			await ctx.db.auditLog.create({

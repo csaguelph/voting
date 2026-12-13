@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { invalidateElectionResults } from "@/lib/results/results-cache";
 import { db } from "@/server/db";
 import { anonymous, signedInAs } from "@/test/integration/caller";
 import {
@@ -409,6 +410,48 @@ describe("a deleted election", () => {
 			ctx.student.results.getElectionResults({ electionId: ctx.election.id }),
 			"NOT_FOUND",
 		);
+	});
+
+	it("keeps its results private even if the results cache wasn't cleared", async () => {
+		// Results published and cached before the deletion, and Redis fails
+		// to drop them when the election is deleted
+		const ctx = await deletedElection();
+		await db.election.update({
+			where: { id: ctx.election.id },
+			data: { deletedAt: null, deletedById: null, deletedByEmail: null },
+		});
+		const published = await anonymous().results.getElectionResults({
+			electionId: ctx.election.id,
+		});
+		expect(published.isDeleted).toBe(false);
+
+		vi.mocked(invalidateElectionResults).mockRejectedValueOnce(
+			new Error("Redis unavailable"),
+		);
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		await ctx.admin.admin.deleteElection({ id: ctx.election.id });
+
+		await expectCode(
+			anonymous().results.getElectionResults({ electionId: ctx.election.id }),
+			"NOT_FOUND",
+		);
+	});
+
+	it("can't have its ballots reordered through another election", async () => {
+		const ctx = await deletedElection();
+		const live = await createElection({ name: "Live" });
+		await expectCode(
+			ctx.admin.ballot.reorder({
+				electionId: live.id,
+				ballotOrders: [{ id: ctx.ballot.id, order: 9 }],
+			}),
+			"BAD_REQUEST",
+		);
+		const ballot = await db.ballot.findUniqueOrThrow({
+			where: { id: ctx.ballot.id },
+		});
+		expect(ballot.order).toBe(ctx.ballot.order);
+		expect(await db.auditLog.count({ where: { electionId: live.id } })).toBe(0);
 	});
 
 	it("keeps vote receipts and Merkle proofs checkable", async () => {
