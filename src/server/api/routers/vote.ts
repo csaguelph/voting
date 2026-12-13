@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { AuditAction, type AuditActionType } from "@/lib/audit/logger";
 import { getCanonicalCollege } from "@/lib/constants/colleges";
+import { notDeleted } from "@/lib/elections/queries";
 import { reportInput } from "@/lib/reports";
 import { generateVoteHash } from "@/lib/voting/hash";
 import {
@@ -347,19 +348,30 @@ export const voteRouter = createTRPCRouter({
 			try {
 				const voteRecords = await ctx.db.$transaction(async (tx) => {
 					// Hold a share lock on the election while recording, so publishing
-					// its Merkle tree or pausing voting (which take an exclusive lock)
-					// waits for votes already in progress. If either happened while
-					// this request was in flight, the votes are refused.
+					// its Merkle tree, pausing voting or deleting the election (which
+					// take an exclusive lock) waits for votes already in progress. If
+					// any of these happened while this request was in flight, the
+					// votes are refused.
 					const [election] = await tx.$queryRaw<
-						{ merkleRoot: string | null; isActive: boolean }[]
-					>`SELECT "merkleRoot", "isActive" FROM elections WHERE id = ${input.electionId} FOR SHARE`;
-					if (election?.merkleRoot) {
+						{
+							merkleRoot: string | null;
+							isActive: boolean;
+							deletedAt: Date | null;
+						}[]
+					>`SELECT "merkleRoot", "isActive", "deletedAt" FROM elections WHERE id = ${input.electionId} FOR SHARE`;
+					if (!election || election.deletedAt) {
+						throw new TRPCError({
+							code: "FORBIDDEN",
+							message: "You are not registered to vote in this election",
+						});
+					}
+					if (election.merkleRoot) {
 						throw new TRPCError({
 							code: "FORBIDDEN",
 							message: "This election has ended",
 						});
 					}
-					if (!election?.isActive) {
+					if (!election.isActive) {
 						throw new TRPCError({
 							code: "FORBIDDEN",
 							message:
@@ -508,7 +520,7 @@ export const voteRouter = createTRPCRouter({
 				},
 			});
 
-			if (!voter) {
+			if (!voter || voter.election.deletedAt) {
 				throw new TRPCError({
 					code: "NOT_FOUND",
 					message: "Voter record not found",
@@ -555,6 +567,7 @@ export const voteRouter = createTRPCRouter({
 		const eligibleVoters = await ctx.db.eligibleVoter.findMany({
 			where: {
 				email: voterEmail,
+				election: notDeleted,
 			},
 			include: {
 				election: {

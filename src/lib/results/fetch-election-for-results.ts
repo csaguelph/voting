@@ -19,6 +19,7 @@ export type ElectionForResults = {
 	finalizedAt: Date | null;
 	publishedAt: Date | null;
 	tieBreakRule: "LEGACY" | "AUSTRALIAN";
+	deletedAt: Date | null;
 };
 
 export type BallotWithCandidatesAndVotes = Ballot & {
@@ -60,6 +61,7 @@ export async function fetchElectionForResults(
 			isPublished: true,
 			publishedAt: true,
 			tieBreakRule: true,
+			deletedAt: true,
 		},
 	});
 

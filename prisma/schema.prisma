@@ -105,6 +105,12 @@ model Election {
     merkleRoot              String?   // Root hash of Merkle tree (null until generated)
     merkleTreeGeneratedAt   DateTime? // When the Merkle tree was generated
     merkleTreeVoteCount     Int?      // Number of votes included in the Merkle tree
+
+    // Soft delete: a deleted election is hidden and read-only, but every row
+    // that belongs to it (votes, voters, ballots, audit log) is kept
+    deletedAt      DateTime?
+    deletedById    String?
+    deletedByEmail String?
     
     createdAt   DateTime @default(now())
     updatedAt   DateTime @updatedAt
@@ -120,6 +126,7 @@ model Election {
     @@index([endTime])
     @@index([isFinalized])
     @@index([isPublished])
+    @@index([deletedAt])
     @@map("elections")
 }
 
@@ -140,7 +147,8 @@ model Ballot {
     createdAt   DateTime   @default(now())
     updatedAt   DateTime   @updatedAt
 
-    election   Election    @relation(fields: [electionId], references: [id], onDelete: Cascade)
+    // Restrict: an election's history must never be deleted along with it
+    election   Election    @relation(fields: [electionId], references: [id], onDelete: Restrict)
     candidates    Candidate[]
     votes         Vote[]
     tieBreakDraws TieBreakDraw[]
@@ -188,7 +196,7 @@ model Vote {
     voteHash    String    @unique // Cryptographic hash for verification
     timestamp   DateTime  @default(now())
 
-    election  Election   @relation(fields: [electionId], references: [id], onDelete: Cascade)
+    election  Election   @relation(fields: [electionId], references: [id], onDelete: Restrict)
     ballot    Ballot     @relation(fields: [ballotId], references: [id], onDelete: Cascade)
 
     @@index([electionId])
@@ -218,7 +226,7 @@ model EligibleVoter {
     createdAt  DateTime  @default(now())
     updatedAt  DateTime  @updatedAt
 
-    election Election      @relation(fields: [electionId], references: [id], onDelete: Cascade)
+    election Election      @relation(fields: [electionId], references: [id], onDelete: Restrict)
     reports  VoterReport[]
 
     @@unique([electionId, email])
@@ -240,7 +248,7 @@ model AuditLog {
     details    Json
     timestamp  DateTime @default(now())
 
-    election Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+    election Election @relation(fields: [electionId], references: [id], onDelete: Restrict)
 
     @@index([electionId])
     @@index([timestamp])
@@ -319,7 +327,7 @@ model VoterReport {
     resolvedByEmail String?
     createdAt       DateTime     @default(now())
 
-    election Election       @relation(fields: [electionId], references: [id], onDelete: Cascade)
+    election Election       @relation(fields: [electionId], references: [id], onDelete: Restrict)
     voter    EligibleVoter? @relation(fields: [voterId], references: [id], onDelete: SetNull)
 
     @@index([electionId, status])

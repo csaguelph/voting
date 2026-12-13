@@ -1,7 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-
 import {
 	batchGenerateMerkleProofs,
 	buildMerkleTree,
@@ -12,6 +11,7 @@ import {
 	type MerkleProofData,
 	verifyMerkleProof,
 } from "@/lib/crypto/merkle";
+import { notDeleted } from "@/lib/elections/queries";
 import {
 	adminProcedure,
 	createTRPCRouter,
@@ -75,8 +75,8 @@ export const proofRouter = createTRPCRouter({
 		.input(z.object({ electionId: z.string() }))
 		.mutation(async ({ ctx, input }) => {
 			// Get the election
-			const election = await ctx.db.election.findUnique({
-				where: { id: input.electionId },
+			const election = await ctx.db.election.findFirst({
+				where: { id: input.electionId, ...notDeleted },
 			});
 
 			if (!election) {
@@ -172,6 +172,7 @@ export const proofRouter = createTRPCRouter({
 
 		const elections = await ctx.db.election.findMany({
 			where: {
+				...notDeleted,
 				endTime: {
 					gte: oneYearAgo,
 				},

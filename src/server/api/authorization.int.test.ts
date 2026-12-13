@@ -225,6 +225,7 @@ const procedures: Record<string, Entry> = {
 		(s) => ({ electionId: s.electionId }),
 	],
 	"audit.getActionTypes": ["admin", () => undefined],
+	"audit.getElections": ["admin", () => undefined],
 	"audit.exportAuditLogs": ["admin", () => ({})],
 
 	"proof.generateMerkleTree": [

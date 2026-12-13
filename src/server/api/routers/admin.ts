@@ -4,6 +4,7 @@ import { getCanonicalCollege } from "@/lib/constants/colleges";
 import {
 	buildCollegeEligibleMap,
 	buildCollegeVotedMap,
+	notDeleted,
 } from "@/lib/elections/queries";
 import { invalidateCachedResults } from "@/lib/results/invalidate";
 import { hashStudentId } from "@/lib/voting/hash";
@@ -121,7 +122,9 @@ export const adminRouter = createTRPCRouter({
 			// is never saved without its audit entry
 			const election = await ctx.db.$transaction(async (tx) => {
 				await tx.$queryRaw`SELECT 1 FROM elections WHERE id = ${id} FOR UPDATE`;
-				const previous = await tx.election.findUnique({ where: { id } });
+				const previous = await tx.election.findFirst({
+					where: { id, ...notDeleted },
+				});
 				if (!previous) {
 					throw new TRPCError({
 						code: "NOT_FOUND",
@@ -167,7 +170,9 @@ export const adminRouter = createTRPCRouter({
 		}),
 
 	/**
-	 * Delete an election
+	 * Delete an election. It's only marked deleted: it disappears from the
+	 * admin dashboard, listings and voting, and can't be changed, but its
+	 * votes, voters list, ballots, reports and audit log are all kept.
 	 */
 	deleteElection: protectedProcedure
 		.input(z.object({ id: z.string() }))
@@ -181,9 +186,55 @@ export const adminRouter = createTRPCRouter({
 				});
 			}
 
-			await ctx.db.election.delete({
-				where: { id: input.id },
+			// Mark, count and audit under a row lock in one transaction, so the
+			// election is never deleted without its audit entry, and votes in
+			// progress (which hold a share lock) finish first
+			await ctx.db.$transaction(async (tx) => {
+				await tx.$queryRaw`SELECT 1 FROM elections WHERE id = ${input.id} FOR UPDATE`;
+				const election = await tx.election.findFirst({
+					where: { id: input.id, ...notDeleted },
+					include: {
+						_count: {
+							select: { ballots: true, votes: true, eligibleVoters: true },
+						},
+					},
+				});
+				if (!election) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Election not found",
+					});
+				}
+
+				const deletedAt = new Date();
+				await tx.election.update({
+					where: { id: input.id },
+					data: {
+						deletedAt,
+						deletedById: ctx.session.user.id,
+						deletedByEmail: ctx.session.user.email,
+						// Stop voting too, in case it was open
+						isActive: false,
+					},
+				});
+				await tx.auditLog.create({
+					data: {
+						action: "ELECTION_DELETE",
+						electionId: input.id,
+						details: {
+							performedBy: ctx.session.user.id,
+							performedByEmail: ctx.session.user.email,
+							electionName: election.name,
+							deletedAt: deletedAt.toISOString(),
+							// What was kept, as it stood when deleted
+							ballotCount: election._count.ballots,
+							voteCount: election._count.votes,
+							voterCount: election._count.eligibleVoters,
+						},
+					},
+				});
 			});
+			await invalidateCachedResults(input.id);
 
 			return { success: true };
 		}),
@@ -202,6 +253,7 @@ export const adminRouter = createTRPCRouter({
 		}
 
 		return ctx.db.election.findMany({
+			where: notDeleted,
 			orderBy: { startTime: "desc" },
 			include: {
 				_count: {
@@ -233,8 +285,8 @@ export const adminRouter = createTRPCRouter({
 			}
 
 			// Verify election exists
-			const election = await ctx.db.election.findUnique({
-				where: { id: input.electionId },
+			const election = await ctx.db.election.findFirst({
+				where: { id: input.electionId, ...notDeleted },
 			});
 
 			if (!election) {
@@ -465,8 +517,8 @@ export const adminRouter = createTRPCRouter({
 			}
 
 			// Check if election has started
-			const election = await ctx.db.election.findUnique({
-				where: { id: input.electionId },
+			const election = await ctx.db.election.findFirst({
+				where: { id: input.electionId, ...notDeleted },
 			});
 
 			if (!election) {
@@ -686,8 +738,8 @@ export const adminRouter = createTRPCRouter({
 				});
 			}
 
-			const election = await ctx.db.election.findUnique({
-				where: { id: input.electionId },
+			const election = await ctx.db.election.findFirst({
+				where: { id: input.electionId, ...notDeleted },
 			});
 
 			if (!election) {

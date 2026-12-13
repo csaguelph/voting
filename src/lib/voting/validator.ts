@@ -52,8 +52,8 @@ export async function checkVoterEligibility(
 		},
 	});
 
-	// Not registered for this election
-	if (!voter) {
+	// Not registered for this election, or the election was deleted
+	if (!voter || voter.election.deletedAt) {
 		return {
 			eligible: false,
 			error: new VoteValidationError(

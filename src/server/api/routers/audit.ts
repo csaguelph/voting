@@ -70,6 +70,7 @@ export const auditRouter = createTRPCRouter({
 						election: {
 							select: {
 								name: true,
+								deletedAt: true,
 							},
 						},
 					},
@@ -120,6 +121,17 @@ export const auditRouter = createTRPCRouter({
 				hasMore: input.offset + logs.length < total,
 			};
 		}),
+
+	/**
+	 * Every election that has audit entries, for the filter dropdown. Deleted
+	 * elections are included: their history stays readable here.
+	 */
+	getElections: adminProcedure.query(async ({ ctx }) => {
+		return ctx.db.election.findMany({
+			select: { id: true, name: true, deletedAt: true },
+			orderBy: { startTime: "desc" },
+		});
+	}),
 
 	/**
 	 * Get unique action types (for filter dropdown)
@@ -185,6 +197,7 @@ export const auditRouter = createTRPCRouter({
 					election: {
 						select: {
 							name: true,
+							deletedAt: true,
 						},
 					},
 				},
@@ -205,7 +218,9 @@ export const auditRouter = createTRPCRouter({
 				const actor = getAuditActor(details);
 				return [
 					log.timestamp.toISOString(),
-					log.election.name,
+					log.election.deletedAt
+						? `${log.election.name} (deleted)`
+						: log.election.name,
 					log.action,
 					actor.email ?? "",
 					actor.role ?? "",

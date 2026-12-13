@@ -32,8 +32,8 @@ export default function AuditLogsPage() {
 		offset: page * pageSize,
 	});
 
-	// Fetch elections for filter
-	const { data: elections } = api.election.getAll.useQuery();
+	// Fetch elections for filter, including deleted ones
+	const { data: elections } = api.audit.getElections.useQuery();
 
 	// Fetch action types for filter
 	const { data: actionTypes } = api.audit.getActionTypes.useQuery();
@@ -94,7 +94,9 @@ export default function AuditLogsPage() {
 									<SelectItem value="all">All elections</SelectItem>
 									{elections?.map((election) => (
 										<SelectItem key={election.id} value={election.id}>
-											{election.name}
+											{election.deletedAt
+												? `${election.name} (deleted)`
+												: election.name}
 										</SelectItem>
 									))}
 								</SelectContent>

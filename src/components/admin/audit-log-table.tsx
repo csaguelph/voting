@@ -76,7 +76,17 @@ export function AuditLogTable({ logs }: AuditLogTableProps) {
 									})}
 								</TableCell>
 								<TableCell>
-									{log.election?.name ?? (
+									{log.election ? (
+										<>
+											{log.election.name}
+											{log.election.deletedAt && (
+												<span className="text-muted-foreground">
+													{" "}
+													(deleted)
+												</span>
+											)}
+										</>
+									) : (
 										<span className="text-muted-foreground">—</span>
 									)}
 								</TableCell>
