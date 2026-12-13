@@ -347,16 +347,23 @@ export const voteRouter = createTRPCRouter({
 			try {
 				const voteRecords = await ctx.db.$transaction(async (tx) => {
 					// Hold a share lock on the election while recording, so publishing
-					// its Merkle tree (which takes an exclusive lock) waits for votes
-					// already in progress. If the tree was published while this
-					// request was in flight, voting has closed.
+					// its Merkle tree or pausing voting (which take an exclusive lock)
+					// waits for votes already in progress. If either happened while
+					// this request was in flight, the votes are refused.
 					const [election] = await tx.$queryRaw<
-						{ merkleRoot: string | null }[]
-					>`SELECT "merkleRoot" FROM elections WHERE id = ${input.electionId} FOR SHARE`;
+						{ merkleRoot: string | null; isActive: boolean }[]
+					>`SELECT "merkleRoot", "isActive" FROM elections WHERE id = ${input.electionId} FOR SHARE`;
 					if (election?.merkleRoot) {
 						throw new TRPCError({
 							code: "FORBIDDEN",
 							message: "This election has ended",
+						});
+					}
+					if (!election?.isActive) {
+						throw new TRPCError({
+							code: "FORBIDDEN",
+							message:
+								"Voting in this election is paused. Please check back later.",
 						});
 					}
 

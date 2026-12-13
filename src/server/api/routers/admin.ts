@@ -42,7 +42,8 @@ export const adminRouter = createTRPCRouter({
 				description: z.string().optional(),
 				startTime: z.date(),
 				endTime: z.date(),
-				isActive: z.boolean().default(false),
+				// Inactive means voting is paused, even during the voting window
+				isActive: z.boolean().default(true),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {

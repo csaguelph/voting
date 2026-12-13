@@ -132,9 +132,9 @@ export default function AdminDashboardPage() {
 											{election.description || "No description"}
 										</CardDescription>
 									</div>
-									{election.isActive && (
-										<Badge variant="default" className="ml-2">
-											Active
+									{!election.isActive && (
+										<Badge variant="destructive" className="ml-2">
+											Voting Paused
 										</Badge>
 									)}
 								</div>

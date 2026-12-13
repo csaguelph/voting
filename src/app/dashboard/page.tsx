@@ -161,9 +161,13 @@ export default function DashboardPage() {
 										<div className="flex-1">
 											<CardTitle className="mb-2">{election.name}</CardTitle>
 											<div className="flex flex-wrap gap-2">
-												<Badge variant="default" className="bg-blue-600">
-													Active
-												</Badge>
+												{election.isActive ? (
+													<Badge variant="default" className="bg-blue-600">
+														Active
+													</Badge>
+												) : (
+													<Badge variant="destructive">Voting Paused</Badge>
+												)}
 												{election.hasVoted ? (
 													<Badge
 														variant="secondary"
@@ -222,10 +226,14 @@ export default function DashboardPage() {
 													: "Unknown"}
 											</p>
 										</div>
-									) : (
+									) : election.isActive ? (
 										<Button asChild className="w-full">
 											<Link href={`/vote/${election.id}`}>Cast Your Vote</Link>
 										</Button>
+									) : (
+										<p className="rounded-md border bg-white p-3 text-center text-sm text-gray-700">
+											Voting is paused. Please check back later.
+										</p>
 									)}
 									<p className="text-center text-sm">
 										<Link

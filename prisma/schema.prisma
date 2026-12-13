@@ -89,7 +89,8 @@ model Election {
     description String?  @db.Text
     startTime   DateTime
     endTime     DateTime
-    isActive    Boolean  @default(false)
+    // False while an admin has paused voting; voting also needs the window
+    isActive    Boolean  @default(true)
     // Tie-break rule used to count results. Elections finalized before the
     // Australian rule was adopted keep LEGACY so their outcomes never change.
     tieBreakRule TieBreakRule @default(AUSTRALIAN)
