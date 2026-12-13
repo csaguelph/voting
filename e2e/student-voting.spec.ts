@@ -182,6 +182,18 @@ test.describe("a student voting", () => {
 		await expect(page.getByText("Invalid", { exact: true })).toHaveCount(1);
 		await expect(page.getByText(`Election: ${election.name}`)).toBeVisible();
 
+		// Signed in, they can check that a hash is their own, unchanged vote
+		await page.getByRole("textbox", { name: "Vote Hash(es)" }).fill(realHash);
+		await page
+			.getByRole("checkbox", {
+				name: "Check that this is my vote and it hasn't been changed",
+			})
+			.check();
+		await page.getByRole("button", { name: "Verify", exact: true }).click();
+		await expect(
+			page.getByText("Your vote, unchanged since you cast it"),
+		).toBeVisible();
+
 		// Voting again is refused
 		await page.goto(`/vote/${election.id}`);
 		await expect(

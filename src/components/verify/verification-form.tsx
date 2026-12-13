@@ -3,10 +3,13 @@
 import {
 	AlertCircle,
 	CheckCircle,
+	Info,
 	Loader2,
 	Search,
 	XCircle,
 } from "lucide-react";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -33,18 +36,21 @@ interface VerificationResult {
 		name: string;
 	};
 	message: string;
-	isValid?: boolean; // For integrity verification
+	// Set by the integrity check: whether this is the signed-in voter's own,
+	// unchanged vote
+	integrity?: "VERIFIED" | "NOT_YOUR_VOTE" | "MISMATCH";
 }
 
 export function VerificationForm() {
 	const [hashInput, setHashInput] = useState("");
-	const [studentId, setStudentId] = useState("");
 	const [results, setResults] = useState<VerificationResult[] | null>(null);
 	const [isSingleHash, setIsSingleHash] = useState(true);
 	const [isVerifying, setIsVerifying] = useState(false);
 	const [checkIntegrity, setCheckIntegrity] = useState(false);
 
 	const utils = api.useUtils();
+	const { status: sessionStatus } = useSession();
+	const signedIn = sessionStatus === "authenticated";
 
 	const handleVerify = async () => {
 		if (!hashInput.trim()) return;
@@ -69,23 +75,26 @@ export function VerificationForm() {
 					throw new Error("No hash provided");
 				}
 
-				// If integrity check is requested and student ID is provided
-				if (checkIntegrity && studentId.trim()) {
+				// The integrity check uses the signed-in voter's own record
+				if (checkIntegrity && signedIn) {
 					const integrityResult = await utils.verify.verifyVoteIntegrity.fetch({
 						voteHash: firstHash,
-						voterId: studentId.trim(),
 					});
 					setResults([
-						{
-							voteHash: firstHash,
-							exists: integrityResult.exists,
-							message: integrityResult.message,
-							isValid: integrityResult.isValid,
-							timestamp: integrityResult.timestamp,
-							election: integrityResult.election
-								? { id: "", name: integrityResult.election }
-								: undefined,
-						},
+						integrityResult.exists
+							? {
+									voteHash: firstHash,
+									exists: true,
+									message: integrityResult.message,
+									integrity: integrityResult.status,
+									timestamp: integrityResult.timestamp,
+									election: { id: "", name: integrityResult.election },
+								}
+							: {
+									voteHash: firstHash,
+									exists: false,
+									message: integrityResult.message,
+								},
 					]);
 				} else {
 					// Basic existence check
@@ -166,28 +175,26 @@ export function VerificationForm() {
 								className="h-4 w-4"
 							/>
 							<Label htmlFor="check-integrity" className="cursor-pointer">
-								Verify vote integrity (tamper detection)
+								Check that this is my vote and it hasn't been changed
 							</Label>
 						</div>
-						{checkIntegrity && (
-							<div className="space-y-2">
-								<Label htmlFor="student-id" className="text-sm">
-									Your Student ID
-								</Label>
-								<input
-									type="text"
-									id="student-id"
-									placeholder="Enter your student ID"
-									value={studentId}
-									onChange={(e) => setStudentId(e.target.value)}
-									className="w-full rounded-md border px-3 py-2 text-sm"
-								/>
+						{checkIntegrity &&
+							(signedIn ? (
 								<p className="text-muted-foreground text-xs">
-									Required to verify vote integrity. Only you know your student
-									ID, ensuring your privacy.
+									Works for one hash at a time, from your own receipt. We check
+									it against your voter record; no one else can see the result.
 								</p>
-							</div>
-						)}
+							) : (
+								<p className="text-sm">
+									<Link
+										href="/auth/signin?callbackUrl=/verify"
+										className="font-medium underline underline-offset-4"
+									>
+										Sign in
+									</Link>{" "}
+									with your university account to check your own vote.
+								</p>
+							))}
 					</div>
 
 					<div className="flex gap-2">
@@ -281,23 +288,28 @@ export function VerificationForm() {
 												{result.voteHash}
 											</p>
 											{/* Show integrity status if checked */}
-											{result.isValid !== undefined && (
-												<div className="mt-2">
-													{result.isValid ? (
-														<div className="flex items-center gap-2">
-															<CheckCircle className="h-4 w-4 text-green-600" />
-															<span className="text-sm font-medium text-green-700">
-																Integrity verified - no tampering detected
-															</span>
-														</div>
-													) : (
-														<div className="flex items-start gap-2">
-															<AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-															<span className="text-sm font-medium text-red-700">
-																{result.message}
-															</span>
-														</div>
-													)}
+											{result.integrity === "VERIFIED" && (
+												<div className="mt-2 flex items-center gap-2">
+													<CheckCircle className="h-4 w-4 text-green-600" />
+													<span className="text-sm font-medium text-green-700">
+														Your vote, unchanged since you cast it
+													</span>
+												</div>
+											)}
+											{result.integrity === "NOT_YOUR_VOTE" && (
+												<div className="mt-2 flex items-start gap-2">
+													<Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-700" />
+													<span className="text-sm font-medium text-gray-800">
+														{result.message}
+													</span>
+												</div>
+											)}
+											{result.integrity === "MISMATCH" && (
+												<div className="mt-2 flex items-start gap-2">
+													<AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+													<span className="text-sm font-medium text-red-700">
+														{result.message}
+													</span>
 												</div>
 											)}
 										</div>

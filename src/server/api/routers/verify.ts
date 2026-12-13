@@ -1,12 +1,18 @@
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import { hashStudentId, verifyVoteHash } from "@/lib/voting/hash";
-import { createTRPCRouter, publicProcedure } from "@/server/api/trpc";
+import { verifyVoteHash } from "@/lib/voting/hash";
+import {
+	createTRPCRouter,
+	protectedProcedure,
+	publicProcedure,
+} from "@/server/api/trpc";
 
 /**
- * Public verification router
- * Allows anyone to verify that a vote hash exists in the database
- * This provides transparency without revealing voter identity
+ * Verification router
+ * Anyone can check that a vote hash exists in the database, which provides
+ * transparency without revealing voter identity. Checking that a hash is
+ * your own vote, and unchanged, requires signing in.
  */
 export const verifyRouter = createTRPCRouter({
 	/**
@@ -113,99 +119,145 @@ export const verifyRouter = createTRPCRouter({
 		}),
 
 	/**
-	 * Verify vote integrity
-	 * Checks if the stored vote data matches its hash (tamper detection)
-	 * Note: Requires knowing the voter's student ID (only voter should have this)
+	 * Check that a vote hash is one the signed-in voter cast, and that the
+	 * stored vote still matches it (tamper detection).
+	 *
+	 * A vote hash covers the voter's student ID, which isn't stored with the
+	 * vote, so only the voter can recompute it. The student ID comes from the
+	 * voter roll, never from the caller: checking someone else's hash with
+	 * your own ID simply doesn't match, and that must not read as tampering.
 	 */
-	verifyVoteIntegrity: publicProcedure
-		.input(
-			z.object({
-				voteHash: z.string(),
-				voterId: z.string(), // Student ID of the voter
-			}),
-		)
+	verifyVoteIntegrity: protectedProcedure
+		.input(z.object({ voteHash: z.string().max(128) }))
 		.query(async ({ ctx, input }) => {
-			// Find the vote by hash
+			const email = ctx.session.user.email;
+			if (!email) {
+				throw new TRPCError({
+					code: "UNAUTHORIZED",
+					message: "User email not found",
+				});
+			}
+
 			const vote = await ctx.db.vote.findUnique({
 				where: { voteHash: input.voteHash },
 				select: {
-					id: true,
 					electionId: true,
 					ballotId: true,
 					voteData: true,
 					voteHash: true,
 					timestamp: true,
-					election: {
-						select: {
-							name: true,
-						},
-					},
-					ballot: {
-						select: {
-							title: true,
-						},
-					},
+					election: { select: { name: true } },
+					ballot: { select: { title: true } },
 				},
 			});
 
 			if (!vote) {
 				return {
-					exists: false,
+					exists: false as const,
+					status: "NOT_FOUND" as const,
 					message: "Vote hash not found in our records",
 				};
 			}
 
-			// Check if the student ID exists in eligible voters for this election
-			// Use the hashed studentId for lookup (encrypted field can't be queried efficiently)
-			const studentIdHash = hashStudentId(input.voterId);
-			const eligibleVoter = await ctx.db.eligibleVoter.findFirst({
-				where: {
-					electionId: vote.electionId,
-					studentIdHash,
-				},
-			});
-
-			if (!eligibleVoter) {
-				return {
-					exists: true,
-					isValid: false,
-					message:
-						"Student ID not found for this election. Please verify you entered it correctly.",
-					election: vote.election.name,
-					ballot: vote.ballot.title,
-					timestamp: vote.timestamp,
-				};
-			}
-
-			// Recompute the hash with stored vote data
-			const isValid = verifyVoteHash(vote.voteHash, {
-				electionId: vote.electionId,
-				ballotId: vote.ballotId,
-				voteData: vote.voteData,
-				voterId: input.voterId,
-				timestamp: vote.timestamp,
-			});
-
-			if (!isValid) {
-				return {
-					exists: true,
-					isValid: false,
-					message:
-						"⚠️ TAMPERING DETECTED: Vote hash does not match the stored vote data. This vote may have been modified after it was cast.",
-					election: vote.election.name,
-					ballot: vote.ballot.title,
-					timestamp: vote.timestamp,
-				};
-			}
-
-			return {
-				exists: true,
-				isValid: true,
-				message:
-					"✓ Vote integrity verified: Hash matches the stored vote data. No tampering detected.",
+			const found = {
+				exists: true as const,
 				election: vote.election.name,
 				ballot: vote.ballot.title,
 				timestamp: vote.timestamp,
+			};
+			const notYours = {
+				...found,
+				isValid: false,
+				status: "NOT_YOUR_VOTE" as const,
+				message:
+					"This hash is a recorded vote, but it doesn't match a vote you cast. Check that you copied it from your own receipt.",
+			};
+
+			const voter = await ctx.db.eligibleVoter.findUnique({
+				where: {
+					electionId_email: { electionId: vote.electionId, email },
+				},
+				select: { id: true, studentId: true, hasVoted: true, votedAt: true },
+			});
+			if (!voter?.hasVoted || !voter.votedAt) {
+				return notYours;
+			}
+
+			const castByVoter = (v: {
+				ballotId: string;
+				voteData: unknown;
+				voteHash: string;
+				timestamp: Date;
+			}) =>
+				verifyVoteHash(v.voteHash, {
+					electionId: vote.electionId,
+					ballotId: v.ballotId,
+					voteData: v.voteData,
+					voterId: voter.studentId,
+					timestamp: v.timestamp,
+				});
+
+			if (castByVoter(vote)) {
+				return {
+					...found,
+					isValid: true,
+					status: "VERIFIED" as const,
+					message:
+						"✓ Vote integrity verified: this is a vote you cast, and it hasn't been changed since.",
+				};
+			}
+
+			// The hash doesn't match this voter's ID. Usually that's because it's
+			// someone else's vote. It can only be this voter's vote, changed after
+			// it was cast, if all of these hold:
+			// - it was recorded at the moment they voted (every vote in a
+			//   submission is stamped with the voter's votedAt)
+			// - they voted on this ballot, per their votes.cast audit entry
+			// - no vote on this ballot recorded at that moment matches their ID
+			//   (another voter can submit in the same millisecond)
+			if (vote.timestamp.getTime() !== voter.votedAt.getTime()) {
+				return notYours;
+			}
+
+			const castEntry = await ctx.db.auditLog.findFirst({
+				where: {
+					electionId: vote.electionId,
+					action: "votes.cast",
+					details: { path: ["voterId"], equals: voter.id },
+				},
+				select: { details: true },
+			});
+			const details = castEntry?.details as { ballotIds?: unknown } | undefined;
+			const votedOnBallot =
+				Array.isArray(details?.ballotIds) &&
+				details.ballotIds.includes(vote.ballotId);
+			if (!votedOnBallot) {
+				return notYours;
+			}
+
+			const sameMoment = await ctx.db.vote.findMany({
+				where: {
+					electionId: vote.electionId,
+					ballotId: vote.ballotId,
+					timestamp: voter.votedAt,
+				},
+				select: {
+					ballotId: true,
+					voteData: true,
+					voteHash: true,
+					timestamp: true,
+				},
+			});
+			if (sameMoment.some(castByVoter)) {
+				return notYours;
+			}
+
+			return {
+				...found,
+				isValid: false,
+				status: "MISMATCH" as const,
+				message:
+					"⚠️ Possible tampering: you voted on this ballot, but your vote no longer matches the hash it was recorded with, so it may have been changed after you cast it. Please report this to the Chief Returning Officer.",
 			};
 		}),
 
