@@ -48,7 +48,7 @@ export default async function VoterManagementPage({ params }: PageProps) {
 						<Link href={`/admin/${electionId}`}>← Back to {election.name}</Link>
 					</Button>
 				</div>
-				<h1 className="font-bold text-4xl text-gray-900">Voter Management</h1>
+				<h1 className="text-4xl font-bold text-gray-900">Voter Management</h1>
 				<p className="text-gray-600">{election.name}</p>
 			</div>
 			{/* Statistics */}
@@ -58,7 +58,7 @@ export default async function VoterManagementPage({ params }: PageProps) {
 						<CardDescription>Total Voters</CardDescription>
 					</CardHeader>
 					<CardContent>
-						<p className="font-bold text-3xl text-slate-900">
+						<p className="text-3xl font-bold text-slate-900">
 							{stats.totalVoters.toLocaleString()}
 						</p>
 					</CardContent>
@@ -69,7 +69,7 @@ export default async function VoterManagementPage({ params }: PageProps) {
 						<CardDescription>Voted</CardDescription>
 					</CardHeader>
 					<CardContent>
-						<p className="font-bold text-3xl text-green-700">
+						<p className="text-3xl font-bold text-green-700">
 							{stats.totalVoted.toLocaleString()}
 						</p>
 					</CardContent>
@@ -80,7 +80,7 @@ export default async function VoterManagementPage({ params }: PageProps) {
 						<CardDescription>Not Voted</CardDescription>
 					</CardHeader>
 					<CardContent>
-						<p className="font-bold text-3xl text-slate-600">
+						<p className="text-3xl font-bold text-slate-600">
 							{stats.totalNotVoted.toLocaleString()}
 						</p>
 					</CardContent>
@@ -91,7 +91,7 @@ export default async function VoterManagementPage({ params }: PageProps) {
 						<CardDescription>Turnout</CardDescription>
 					</CardHeader>
 					<CardContent>
-						<p className="font-bold text-3xl text-blue-600">
+						<p className="text-3xl font-bold text-blue-600">
 							{stats.turnoutPercentage.toFixed(1)}%
 						</p>
 					</CardContent>

@@ -207,7 +207,7 @@ export function ReviewPage({
 			{/* Skip to review content */}
 			<a
 				href="#review-content"
-				className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+				className="focus:bg-primary focus:text-primary-foreground focus:ring-ring sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:px-4 focus:py-2 focus:ring-2 focus:outline-none"
 			>
 				Skip to review
 			</a>
@@ -224,8 +224,8 @@ export function ReviewPage({
 					<ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
 					Back to Voting
 				</Button>
-				<h1 className="font-bold text-3xl">Review Your Votes</h1>
-				<p className="mt-2 text-muted-foreground">
+				<h1 className="text-3xl font-bold">Review Your Votes</h1>
+				<p className="text-muted-foreground mt-2">
 					Please review your selections before submitting
 				</p>
 			</header>
@@ -290,7 +290,7 @@ export function ReviewPage({
 													: `Your selection${selection.names.length > 1 ? "s" : ""}:`}
 											</p>
 											<div
-												className={`mt-1 text-muted-foreground text-sm ${selection.isRanked ? "space-y-0.5" : ""}`}
+												className={`text-muted-foreground mt-1 text-sm ${selection.isRanked ? "space-y-0.5" : ""}`}
 											>
 												{selection.names.map((name) => (
 													<div key={name}>{name}</div>
@@ -327,11 +327,6 @@ export function ReviewPage({
 					onClick={handleSubmit}
 					size="lg"
 					disabled={selections.length === 0 || castVotesMutation.isPending}
-					aria-label={
-						castVotesMutation.isPending
-							? "Submitting your votes..."
-							: "Submit all votes"
-					}
 				>
 					{castVotesMutation.isPending ? (
 						<>
@@ -369,7 +364,7 @@ export function ReviewPage({
 							</Alert>
 						)}
 
-						<div className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-950 text-sm">
+						<div className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
 							<p>
 								<strong>Reminder:</strong> only you may fill out your ballot. If
 								someone else filled it out or pressured you, you can report this

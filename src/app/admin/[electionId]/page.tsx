@@ -58,7 +58,7 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 				</div>
 				<div className="flex items-start justify-between">
 					<div className="flex-1">
-						<h1 className="mb-2 font-bold text-4xl text-gray-900">
+						<h1 className="mb-2 text-4xl font-bold text-gray-900">
 							{election.name}
 						</h1>
 						<p className="text-gray-600">
@@ -123,10 +123,10 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 						</CardDescription>
 					</CardHeader>
 					<CardContent>
-						<p className="font-bold text-2xl text-blue-600">
+						<p className="text-2xl font-bold text-blue-600">
 							{stats.turnoutPercentage.toFixed(1)}%
 						</p>
-						<p className="text-gray-600 text-xs">
+						<p className="text-xs text-gray-600">
 							{stats.totalVoted} / {stats.totalVoters}
 						</p>
 					</CardContent>
@@ -140,10 +140,10 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 						</CardDescription>
 					</CardHeader>
 					<CardContent>
-						<p className="font-bold text-2xl text-gray-900">
+						<p className="text-2xl font-bold text-gray-900">
 							{election.ballots.length}
 						</p>
-						<p className="text-gray-600 text-xs">
+						<p className="text-xs text-gray-600">
 							{election.ballots.reduce(
 								(sum, b) => sum + b.candidates.length,
 								0,
@@ -196,7 +196,7 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 						</CardHeader>
 						<CardContent className="space-y-4">
 							<div>
-								<p className="mb-1 font-medium text-gray-600 text-sm">Status</p>
+								<p className="mb-1 text-sm font-medium text-gray-600">Status</p>
 								<p className="text-gray-900">
 									{!hasStarted
 										? "Not Started"
@@ -206,7 +206,7 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 								</p>
 							</div>
 							<div>
-								<p className="mb-1 font-medium text-gray-600 text-sm">
+								<p className="mb-1 text-sm font-medium text-gray-600">
 									Duration
 								</p>
 								<p className="text-gray-900">
@@ -224,7 +224,7 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 								</p>
 							</div>
 							<div>
-								<p className="mb-1 font-medium text-gray-600 text-sm">
+								<p className="mb-1 text-sm font-medium text-gray-600">
 									Created
 								</p>
 								<p className="text-gray-900">
@@ -278,7 +278,7 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 					</div>
 
 					<div>
-						<h3 className="mb-4 font-semibold text-gray-900 text-lg">
+						<h3 className="mb-4 text-lg font-semibold text-gray-900">
 							Eligible Voters by College
 						</h3>
 						<div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6">
@@ -290,10 +290,10 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 										</CardTitle>
 									</CardHeader>
 									<CardContent>
-										<p className="font-bold text-3xl text-gray-900">
+										<p className="text-3xl font-bold text-gray-900">
 											{college.totalVoters}
 										</p>
-										<p className="text-gray-600 text-sm">Eligible Voters</p>
+										<p className="text-sm text-gray-600">Eligible Voters</p>
 									</CardContent>
 								</Card>
 							))}
@@ -342,7 +342,7 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 										>
 											<div>
 												<p className="font-medium">{ballot.title}</p>
-												<p className="text-gray-600 text-sm">
+												<p className="text-sm text-gray-600">
 													{ballot.type}
 													{ballot.college && ` - ${ballot.college}`} •{" "}
 													{ballot.candidates.length} candidate
@@ -386,24 +386,24 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 								<h4 className="mb-2 font-medium">Quick Stats</h4>
 								<div className="grid gap-4 md:grid-cols-3">
 									<div>
-										<p className="text-gray-600 text-sm">Total Votes Cast</p>
-										<p className="font-bold text-2xl">{stats.totalVoted}</p>
+										<p className="text-sm text-gray-600">Total Votes Cast</p>
+										<p className="text-2xl font-bold">{stats.totalVoted}</p>
 									</div>
 									<div>
-										<p className="text-gray-600 text-sm">Turnout</p>
-										<p className="font-bold text-2xl">
+										<p className="text-sm text-gray-600">Turnout</p>
+										<p className="text-2xl font-bold">
 											{stats.turnoutPercentage.toFixed(1)}%
 										</p>
 									</div>
 									<div>
-										<p className="text-gray-600 text-sm">Total Ballots</p>
-										<p className="font-bold text-2xl">
+										<p className="text-sm text-gray-600">Total Ballots</p>
+										<p className="text-2xl font-bold">
 											{election.ballots.length}
 										</p>
 									</div>
 								</div>
 							</div>
-							<p className="text-gray-600 text-sm">
+							<p className="text-sm text-gray-600">
 								View detailed results for each ballot, export data, and manage
 								publication status on the full results page.
 							</p>
@@ -430,7 +430,7 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 							</CardDescription>
 						</CardHeader>
 						<CardContent className="space-y-4">
-							<p className="text-gray-600 text-sm">
+							<p className="text-sm text-gray-600">
 								Generate a cryptographic Merkle tree to enable voters to verify
 								their votes were included in the final count. This provides
 								mathematical proof of vote inclusion without revealing vote
@@ -440,7 +440,7 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 								<h4 className="mb-2 font-medium text-blue-900">
 									When to Generate
 								</h4>
-								<p className="text-blue-800 text-sm">
+								<p className="text-sm text-blue-800">
 									Generate the Merkle tree after the election has ended and all
 									votes are final. This is typically done before or after
 									finalizing results. Once generated, the tree cannot be

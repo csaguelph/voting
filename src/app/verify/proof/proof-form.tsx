@@ -176,7 +176,7 @@ export function ProofVerificationForm() {
 					<div className="space-y-2">
 						<Label htmlFor="election-select">Election</Label>
 						{loadingElections ? (
-							<div className="flex items-center gap-2 text-muted-foreground text-sm">
+							<div className="text-muted-foreground flex items-center gap-2 text-sm">
 								<Loader2 className="h-4 w-4 animate-spin" />
 								Loading elections...
 							</div>
@@ -267,15 +267,15 @@ export function ProofVerificationForm() {
 					<CardContent className="space-y-4">
 						<div>
 							<Label className="mb-2 block">Merkle Root</Label>
-							<div className="rounded-lg border bg-muted/50 p-3">
-								<p className="break-all font-mono text-xs">{proof.root}</p>
+							<div className="bg-muted/50 rounded-lg border p-3">
+								<p className="font-mono text-xs break-all">{proof.root}</p>
 							</div>
 						</div>
 
 						<div>
 							<Label className="mb-2 block">Your Vote Hash (Leaf)</Label>
-							<div className="rounded-lg border bg-muted/50 p-3">
-								<p className="break-all font-mono text-xs">{proof.leaf}</p>
+							<div className="bg-muted/50 rounded-lg border p-3">
+								<p className="font-mono text-xs break-all">{proof.leaf}</p>
 							</div>
 						</div>
 

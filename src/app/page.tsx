@@ -20,10 +20,10 @@ export default async function Home() {
 			<PublicLayout>
 				<div className="flex flex-col items-center justify-center gap-12 py-8">
 					<div className="flex flex-col items-center gap-4 text-center">
-						<h1 className="font-bold text-4xl text-slate-900 tracking-tight sm:text-5xl md:text-6xl">
+						<h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl md:text-6xl">
 							Central Student Association
 						</h1>
-						<h2 className="font-semibold text-2xl text-slate-700 sm:text-3xl">
+						<h2 className="text-2xl font-semibold text-slate-700 sm:text-3xl">
 							Voting Platform
 						</h2>
 						<p className="max-w-2xl text-lg text-slate-600">
@@ -69,7 +69,7 @@ export default async function Home() {
 								</CardTitle>
 							</CardHeader>
 							<CardContent>
-								<p className="text-slate-600 text-sm">
+								<p className="text-sm text-slate-600">
 									Vote anonymization ensures your choices remain private while
 									maintaining election integrity
 								</p>
@@ -84,7 +84,7 @@ export default async function Home() {
 								</CardTitle>
 							</CardHeader>
 							<CardContent>
-								<p className="text-slate-600 text-sm">
+								<p className="text-sm text-slate-600">
 									Cryptographic proofs allow independent verification of
 									election results
 								</p>
@@ -99,7 +99,7 @@ export default async function Home() {
 								</CardTitle>
 							</CardHeader>
 							<CardContent>
-								<p className="text-slate-600 text-sm">
+								<p className="text-sm text-slate-600">
 									Public audit logs and election data ensure complete
 									transparency
 								</p>

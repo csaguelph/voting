@@ -25,16 +25,16 @@ export default async function VotePage({
 		if (!eligibility.eligible) {
 			return (
 				<div className="container mx-auto max-w-2xl py-12">
-					<div className="rounded-lg border border-destructive/50 bg-destructive/10 p-6">
-						<h2 className="font-semibold text-destructive text-xl">
+					<div className="border-destructive/50 bg-destructive/10 rounded-lg border p-6">
+						<h2 className="text-destructive text-xl font-semibold">
 							Not Eligible to Vote
 						</h2>
-						<p className="mt-2 text-muted-foreground">
+						<p className="text-muted-foreground mt-2">
 							{eligibility.reason ||
 								"You are not eligible to vote in this election."}
 						</p>
 						{eligibility.hasVoted && eligibility.votedAt && (
-							<p className="mt-4 text-muted-foreground text-sm">
+							<p className="text-muted-foreground mt-4 text-sm">
 								You voted on {formatInAppTz(new Date(eligibility.votedAt))}
 							</p>
 						)}
@@ -63,15 +63,15 @@ export default async function VotePage({
 			return (
 				<div className="container mx-auto max-w-2xl py-12">
 					<div className="rounded-lg border border-blue-500/50 bg-blue-50 p-6">
-						<h2 className="font-semibold text-blue-900 text-xl">
+						<h2 className="text-xl font-semibold text-blue-900">
 							No Ballots Available
 						</h2>
 						<p className="mt-2 text-blue-800">
 							You are eligible to vote in this election, but there are currently
 							no ballots available for you to vote on.
 						</p>
-						<p className="mt-4 text-blue-700 text-sm">This may occur if:</p>
-						<ul className="mt-2 list-disc space-y-1 pl-5 text-blue-700 text-sm">
+						<p className="mt-4 text-sm text-blue-700">This may occur if:</p>
+						<ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-blue-700">
 							<li>
 								The only ballots are for a different college (e.g., Director
 								positions for other colleges)
@@ -79,7 +79,7 @@ export default async function VotePage({
 							<li>No ballots have been created yet for this election</li>
 							<li>All ballots have been removed by administrators</li>
 						</ul>
-						<p className="mt-4 text-blue-700 text-sm">
+						<p className="mt-4 text-sm text-blue-700">
 							If you believe this is an error, please contact the election
 							administrators.
 						</p>
@@ -109,11 +109,11 @@ export default async function VotePage({
 		console.error("Error loading voting page:", error);
 		return (
 			<div className="container mx-auto max-w-2xl py-12">
-				<div className="rounded-lg border border-destructive/50 bg-destructive/10 p-6">
-					<h2 className="font-semibold text-destructive text-xl">
+				<div className="border-destructive/50 bg-destructive/10 rounded-lg border p-6">
+					<h2 className="text-destructive text-xl font-semibold">
 						Error Loading Election
 					</h2>
-					<p className="mt-2 text-muted-foreground">
+					<p className="text-muted-foreground mt-2">
 						Unable to load election information. Please try again later.
 					</p>
 				</div>

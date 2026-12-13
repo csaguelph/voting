@@ -87,7 +87,7 @@ export function RecordDrawDialog({
 				</DialogHeader>
 
 				<fieldset className="space-y-3">
-					<legend className="mb-2 font-medium text-sm">{prompt}</legend>
+					<legend className="mb-2 text-sm font-medium">{prompt}</legend>
 					{tie.select === 1 ? (
 						<RadioGroup
 							value={selected[0] ?? ""}

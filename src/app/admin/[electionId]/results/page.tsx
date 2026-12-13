@@ -154,7 +154,7 @@ export default function ResultsPage() {
 			<div className="container mx-auto p-6">
 				<div className="flex items-center justify-center py-12">
 					<div className="text-center">
-						<div className="mb-4 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+						<div className="border-primary mb-4 h-8 w-8 animate-spin rounded-full border-4 border-t-transparent" />
 						<p className="text-muted-foreground">Loading results...</p>
 					</div>
 				</div>
@@ -168,8 +168,8 @@ export default function ResultsPage() {
 				<Card>
 					<CardContent className="pt-6">
 						<div className="text-center">
-							<AlertCircle className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-							<h3 className="mb-2 font-semibold text-lg">
+							<AlertCircle className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
+							<h3 className="mb-2 text-lg font-semibold">
 								Results Not Available
 							</h3>
 							<p className="text-muted-foreground">
@@ -206,7 +206,7 @@ export default function ResultsPage() {
 								<h3 className="mb-1 font-semibold text-blue-900">
 									Election Still In Progress
 								</h3>
-								<p className="text-blue-700 text-sm">
+								<p className="text-sm text-blue-700">
 									Vote counts, percentages, and winners are hidden until the
 									election ends on{" "}
 									{formatInAppTz(new Date(results.endTime), {
@@ -228,7 +228,7 @@ export default function ResultsPage() {
 			{/* Header */}
 			<div className="flex items-start justify-between">
 				<div>
-					<h1 className="mb-2 font-bold text-3xl">{results.electionName}</h1>
+					<h1 className="mb-2 text-3xl font-bold">{results.electionName}</h1>
 					<p className="text-muted-foreground">Election Results</p>
 				</div>
 				<div className="flex gap-2">
@@ -274,10 +274,10 @@ export default function ResultsPage() {
 			<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
 				<Card>
 					<CardHeader className="pb-2">
-						<CardTitle className="font-medium text-sm">Turnout</CardTitle>
+						<CardTitle className="text-sm font-medium">Turnout</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<div className="font-bold text-2xl">
+						<div className="text-2xl font-bold">
 							{results.turnoutPercentage.toFixed(1)}%
 						</div>
 						<p className="text-muted-foreground text-xs">
@@ -288,17 +288,17 @@ export default function ResultsPage() {
 
 				<Card>
 					<CardHeader className="pb-2">
-						<CardTitle className="font-medium text-sm">Ballots</CardTitle>
+						<CardTitle className="text-sm font-medium">Ballots</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<div className="font-bold text-2xl">{results.ballots.length}</div>
+						<div className="text-2xl font-bold">{results.ballots.length}</div>
 						<p className="text-muted-foreground text-xs">Total ballots</p>
 					</CardContent>
 				</Card>
 
 				<Card>
 					<CardHeader className="pb-2">
-						<CardTitle className="font-medium text-sm">Status</CardTitle>
+						<CardTitle className="text-sm font-medium">Status</CardTitle>
 					</CardHeader>
 					<CardContent>
 						<div className="flex items-center gap-2">
@@ -315,7 +315,7 @@ export default function ResultsPage() {
 							)}
 						</div>
 						{results.finalizedAt && (
-							<p className="mt-1 text-muted-foreground text-xs">
+							<p className="text-muted-foreground mt-1 text-xs">
 								{formatDate(results.finalizedAt)}
 							</p>
 						)}
@@ -324,7 +324,7 @@ export default function ResultsPage() {
 
 				<Card>
 					<CardHeader className="pb-2">
-						<CardTitle className="font-medium text-sm">Visibility</CardTitle>
+						<CardTitle className="text-sm font-medium">Visibility</CardTitle>
 					</CardHeader>
 					<CardContent>
 						<div className="flex items-center gap-2">
@@ -341,7 +341,7 @@ export default function ResultsPage() {
 							)}
 						</div>
 						{results.publishedAt && (
-							<p className="mt-1 text-muted-foreground text-xs">
+							<p className="text-muted-foreground mt-1 text-xs">
 								{formatDate(results.publishedAt)}
 							</p>
 						)}
@@ -363,7 +363,7 @@ export default function ResultsPage() {
 									<h4 className="font-semibold text-blue-900">
 										Results Not Finalized
 									</h4>
-									<p className="mt-1 text-blue-700 text-sm">
+									<p className="mt-1 text-sm text-blue-700">
 										Once finalized, results cannot be changed. This prevents any
 										accidental modifications to the election outcome.
 									</p>
@@ -386,7 +386,7 @@ export default function ResultsPage() {
 									<h4 className="font-semibold text-blue-900">
 										Ready to Publish
 									</h4>
-									<p className="mt-1 text-blue-700 text-sm">
+									<p className="mt-1 text-sm text-blue-700">
 										Results are finalized and ready to be made public. Once
 										published, voters and the public can view the results.
 									</p>
@@ -409,7 +409,7 @@ export default function ResultsPage() {
 									<h4 className="font-semibold text-green-900">
 										Results Published
 									</h4>
-									<p className="mt-1 text-green-700 text-sm">
+									<p className="mt-1 text-sm text-green-700">
 										Results are now public and visible to all voters. You can
 										unpublish if needed.
 									</p>
@@ -448,7 +448,7 @@ export default function ResultsPage() {
 											}}
 										/>
 									) : (
-										<p className="mt-2 font-medium text-sm">
+										<p className="mt-2 text-sm font-medium">
 											Only the CRO can record the draw.
 										</p>
 									))
@@ -461,8 +461,8 @@ export default function ResultsPage() {
 					<Card>
 						<CardContent className="py-12">
 							<div className="text-center">
-								<Lock className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-								<h3 className="mb-2 font-semibold text-lg">
+								<Lock className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
+								<h3 className="mb-2 text-lg font-semibold">
 									Results Locked Until Election Ends
 								</h3>
 								<p className="text-muted-foreground">

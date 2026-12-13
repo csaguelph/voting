@@ -66,7 +66,7 @@ export function GlobalSettings() {
 		return (
 			<Card>
 				<CardContent className="py-8">
-					<p className="text-center text-muted-foreground">
+					<p className="text-muted-foreground text-center">
 						Loading settings...
 					</p>
 				</CardContent>
@@ -179,7 +179,7 @@ export function GlobalSettings() {
 						</div>
 
 						{updateMutation.isSuccess && (
-							<p className="text-green-700 text-sm">
+							<p className="text-sm text-green-700">
 								Settings saved successfully!
 							</p>
 						)}

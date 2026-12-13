@@ -19,10 +19,10 @@ export default function AboutPage() {
 			<div className="space-y-8">
 				{/* Hero Section */}
 				<div className="space-y-4 text-center">
-					<h1 className="font-bold text-4xl tracking-tight">
+					<h1 className="text-4xl font-bold tracking-tight">
 						Secure, Transparent, Fair
 					</h1>
-					<p className="mx-auto max-w-3xl text-muted-foreground text-xl">
+					<p className="text-muted-foreground mx-auto max-w-3xl text-xl">
 						Our voting system supports ranked choice voting and is built on
 						cryptographic principles and open-source transparency to ensure
 						every vote counts and can be verified.
@@ -73,7 +73,7 @@ export default function AboutPage() {
 
 				{/* Technical Features */}
 				<div className="space-y-6">
-					<h2 className="font-bold text-3xl tracking-tight">
+					<h2 className="text-3xl font-bold tracking-tight">
 						How We Ensure Security
 					</h2>
 					<Card>
@@ -91,7 +91,7 @@ export default function AboutPage() {
 								Code), a military-grade algorithm that provides both integrity
 								and authenticity verification.
 							</p>
-							<div className="rounded-lg bg-muted p-4 font-mono text-xs">
+							<div className="bg-muted rounded-lg p-4 font-mono text-xs">
 								Hash = HMAC-SHA256(electionId | ballotId | voteData | voterId |
 								timestamp, SECRET_KEY)
 							</div>
@@ -101,7 +101,7 @@ export default function AboutPage() {
 								hash, making tampering immediately detectable.
 							</p>
 							<div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-								<p className="text-amber-900 text-sm">
+								<p className="text-sm text-amber-900">
 									<strong>Protection Against Database Manipulation:</strong> The
 									HMAC secret key is never stored in the database or shared with
 									the database hosting provider. This means even if someone has
@@ -127,7 +127,7 @@ export default function AboutPage() {
 								standard used by governments and financial institutions
 								worldwide.
 							</p>
-							<ul className="space-y-2 text-muted-foreground text-sm">
+							<ul className="text-muted-foreground space-y-2 text-sm">
 								<li className="flex items-start gap-2">
 									<CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
 									<span>
@@ -159,7 +159,7 @@ export default function AboutPage() {
 								</li>
 							</ul>
 							<div className="rounded-lg border border-indigo-200 bg-indigo-50 p-4">
-								<p className="text-indigo-900 text-sm">
+								<p className="text-sm text-indigo-900">
 									<strong>Defense in depth:</strong> Even if someone gains
 									unauthorized access to the database, encrypted fields remain
 									protected. The encryption keys are managed separately and
@@ -186,7 +186,7 @@ export default function AboutPage() {
 								secure file storage (IPFS), and version control systems like
 								Git.
 							</p>
-							<ul className="space-y-2 text-muted-foreground text-sm">
+							<ul className="text-muted-foreground space-y-2 text-sm">
 								<li className="flex items-start gap-2">
 									<CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
 									<span>
@@ -217,7 +217,7 @@ export default function AboutPage() {
 								</li>
 							</ul>
 							<div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
-								<p className="text-blue-900 text-sm">
+								<p className="text-sm text-blue-900">
 									<strong>How it works:</strong> After voting, you receive a
 									receipt with your vote hash. You can use this hash on the{" "}
 									<Link href="/verify/proof" className="font-medium underline">
@@ -244,7 +244,7 @@ export default function AboutPage() {
 								Our system employs multiple layers of protection to detect any
 								vote tampering, even by database administrators:
 							</p>
-							<ul className="space-y-2 text-muted-foreground text-sm">
+							<ul className="text-muted-foreground space-y-2 text-sm">
 								<li className="flex items-start gap-2">
 									<CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-purple-600" />
 									<span>
@@ -296,7 +296,7 @@ export default function AboutPage() {
 							<div className="grid gap-4 text-sm md:grid-cols-2">
 								<div className="space-y-2">
 									<h4 className="font-medium">Logged Events Include:</h4>
-									<ul className="space-y-1 text-muted-foreground">
+									<ul className="text-muted-foreground space-y-1">
 										<li>• Election creation and modifications</li>
 										<li>• Ballot and candidate additions</li>
 										<li>• Vote submissions</li>
@@ -307,7 +307,7 @@ export default function AboutPage() {
 								</div>
 								<div className="space-y-2">
 									<h4 className="font-medium">Each Log Contains:</h4>
-									<ul className="space-y-1 text-muted-foreground">
+									<ul className="text-muted-foreground space-y-1">
 										<li>• User ID and role</li>
 										<li>• Exact timestamp</li>
 										<li>• Action performed</li>
@@ -326,7 +326,7 @@ export default function AboutPage() {
 
 				{/* Transparency Features */}
 				<div className="space-y-6">
-					<h2 className="font-bold text-3xl tracking-tight">
+					<h2 className="text-3xl font-bold tracking-tight">
 						Transparency & Fairness
 					</h2>
 
@@ -338,7 +338,7 @@ export default function AboutPage() {
 							</div>
 						</CardHeader>
 						<CardContent className="space-y-4">
-							<ul className="space-y-2 text-muted-foreground text-sm">
+							<ul className="text-muted-foreground space-y-2 text-sm">
 								<li className="flex items-start gap-2">
 									<CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
 									<span>
@@ -379,7 +379,7 @@ export default function AboutPage() {
 							</div>
 						</CardHeader>
 						<CardContent className="space-y-4">
-							<ul className="space-y-2 text-muted-foreground text-sm">
+							<ul className="text-muted-foreground space-y-2 text-sm">
 								<li className="flex items-start gap-2">
 									<CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
 									<span>
@@ -408,10 +408,10 @@ export default function AboutPage() {
 				</div>
 
 				{/* Open Source */}
-				<Card className="border-2 border-primary">
+				<Card className="border-primary border-2">
 					<CardHeader>
 						<div className="flex items-center gap-2">
-							<GitBranch className="h-6 w-6 text-primary" />
+							<GitBranch className="text-primary h-6 w-6" />
 							<CardTitle>Open Source & Community Driven</CardTitle>
 							<Badge>Apache 2.0 Licensed</Badge>
 						</div>
@@ -421,9 +421,9 @@ export default function AboutPage() {
 							This voting system is <strong>completely open source</strong> and
 							available on GitHub. This means:
 						</p>
-						<ul className="space-y-2 text-muted-foreground text-sm">
+						<ul className="text-muted-foreground space-y-2 text-sm">
 							<li className="flex items-start gap-2">
-								<Code className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+								<Code className="text-primary mt-0.5 h-4 w-4 shrink-0" />
 								<span>
 									<strong>Full Code Transparency:</strong> Anyone can review the
 									source code to verify there are no backdoors or
@@ -431,35 +431,35 @@ export default function AboutPage() {
 								</span>
 							</li>
 							<li className="flex items-start gap-2">
-								<Code className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+								<Code className="text-primary mt-0.5 h-4 w-4 shrink-0" />
 								<span>
 									<strong>Security Audits:</strong> Security researchers and
 									developers can audit the cryptographic implementation
 								</span>
 							</li>
 							<li className="flex items-start gap-2">
-								<Code className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+								<Code className="text-primary mt-0.5 h-4 w-4 shrink-0" />
 								<span>
 									<strong>Community Contributions:</strong> Improvements and bug
 									fixes can be submitted by anyone via pull requests
 								</span>
 							</li>
 							<li className="flex items-start gap-2">
-								<Code className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+								<Code className="text-primary mt-0.5 h-4 w-4 shrink-0" />
 								<span>
 									<strong>Other Organizations Can Use It:</strong> Any student
 									government or organization can deploy their own instance
 								</span>
 							</li>
 						</ul>
-						<div className="rounded-lg border border-primary/20 bg-primary/10 p-4">
+						<div className="border-primary/20 bg-primary/10 rounded-lg border p-4">
 							<p className="text-sm">
 								<strong>View the code:</strong>{" "}
 								<a
 									href="https://github.com/csaguelph/voting"
 									target="_blank"
 									rel="noopener noreferrer"
-									className="font-medium underline hover:text-primary"
+									className="hover:text-primary font-medium underline"
 								>
 									github.com/csaguelph/voting
 								</a>
@@ -469,7 +469,7 @@ export default function AboutPage() {
 				</Card>
 
 				{/* Footer */}
-				<div className="border-t pt-8 text-center text-muted-foreground text-sm">
+				<div className="text-muted-foreground border-t pt-8 text-center text-sm">
 					<p>
 						Questions about election security? Contact the Chief Returning
 						Officer or view the source code on GitHub.

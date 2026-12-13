@@ -59,7 +59,7 @@ export function ReportFields({
 					onChange={(e) => onChange({ ...value, reason: e.target.value })}
 					aria-invalid={errorId("reason") ? true : undefined}
 					aria-describedby={errorId("reason")}
-					className="h-11 w-full min-w-0 rounded-md border border-input bg-white px-3 text-base text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive"
+					className="border-input text-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive h-11 w-full min-w-0 rounded-md border bg-white px-3 text-base shadow-xs outline-none focus-visible:ring-[3px]"
 				>
 					<option value="" disabled>
 						Choose one…
@@ -86,7 +86,7 @@ export function ReportFields({
 					<Label htmlFor={detailsId}>
 						Tell the CRO more
 						{detailsOptional && (
-							<span className="font-normal text-muted-foreground">
+							<span className="text-muted-foreground font-normal">
 								{" "}
 								(optional)
 							</span>

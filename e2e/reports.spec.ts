@@ -27,9 +27,9 @@ test.describe("reports to the CRO", () => {
 			.getByRole("radio", { name: "Vote YES on this referendum" })
 			.check();
 		await page
-			.getByRole("button", { name: "Review all votes before submission" })
+			.getByRole("button", { name: "Review votes before submission" })
 			.click();
-		await page.getByRole("button", { name: "Submit all votes" }).click();
+		await page.getByRole("button", { name: "Submit Votes" }).click();
 
 		const dialog = page.getByRole("dialog", {
 			name: "Confirm Vote Submission",

@@ -80,15 +80,15 @@ function VotingInterfaceContent({
 			{/* Skip to main content link for screen readers */}
 			<a
 				href="#ballot-content"
-				className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+				className="focus:bg-primary focus:text-primary-foreground focus:ring-ring sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:px-4 focus:py-2 focus:ring-2 focus:outline-none"
 			>
 				Skip to ballot
 			</a>
 
 			{/* Header */}
 			<header className="mb-8">
-				<h1 className="font-bold text-3xl">Cast Your Vote</h1>
-				<p className="mt-2 text-muted-foreground">
+				<h1 className="text-3xl font-bold">Cast Your Vote</h1>
+				<p className="text-muted-foreground mt-2">
 					Welcome, {voter.firstName} {voter.lastName}
 				</p>
 			</header>
@@ -162,7 +162,7 @@ function VotingInterfaceContent({
 					<Button
 						onClick={handleReview}
 						size="lg"
-						aria-label="Review all votes before submission"
+						aria-label="Review votes before submission"
 					>
 						Review Votes
 					</Button>
@@ -178,7 +178,7 @@ function VotingInterfaceContent({
 				className="mt-8 rounded-lg border p-4"
 				aria-label="Jump to specific ballot"
 			>
-				<h2 className="mb-3 font-semibold text-sm">Quick Navigation</h2>
+				<h2 className="mb-3 text-sm font-semibold">Quick Navigation</h2>
 				{/* biome-ignore lint/a11y/useSemanticElements: a11y */}
 				<div className="grid grid-cols-2 gap-2 md:grid-cols-3" role="list">
 					{ballots.map((ballot, index) => (

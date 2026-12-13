@@ -44,17 +44,17 @@ export default async function ReportPage({
 
 	if (!voter.isEligible) {
 		return (
-			<div className="mx-auto max-w-2xl rounded-lg border border-destructive/50 bg-destructive/10 p-6">
-				<h1 className="font-semibold text-destructive text-xl">
+			<div className="border-destructive/50 bg-destructive/10 mx-auto max-w-2xl rounded-lg border p-6">
+				<h1 className="text-destructive text-xl font-semibold">
 					Not Registered to Vote
 				</h1>
-				<p className="mt-2 text-muted-foreground">
+				<p className="text-muted-foreground mt-2">
 					You can only report problems with your own ballot, and you are not
 					registered to vote in this election. To report a campaign rule
 					violation, use the elections complaint form at{" "}
 					<a
 						href="https://csaonline.ca/elections-complaint"
-						className="font-medium text-foreground underline underline-offset-4"
+						className="text-foreground font-medium underline underline-offset-4"
 					>
 						csaonline.ca/elections-complaint
 					</a>

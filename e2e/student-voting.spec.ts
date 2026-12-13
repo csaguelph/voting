@@ -87,9 +87,7 @@ test.describe("a student voting", () => {
 		// Bob above Alice
 		const ballot = page.getByRole("region", { name: "President" }).first();
 		for (const name of ["Carol", "Alice", "Bob"]) {
-			await ballot
-				.getByRole("button", { name: `Add ${name} to your rankings` })
-				.click();
+			await ballot.getByRole("button", { name: `Rank ${name}` }).click();
 		}
 		await ballot.getByRole("group", { name: /^3rd choice: Bob/ }).focus();
 		await page.keyboard.press("Control+ArrowUp");
@@ -121,7 +119,7 @@ test.describe("a student voting", () => {
 		await expect(page.getByRole("status").first()).toContainText("3 completed");
 
 		await page
-			.getByRole("button", { name: "Review all votes before submission" })
+			.getByRole("button", { name: "Review votes before submission" })
 			.click();
 		await expect(
 			page.getByRole("heading", { name: "Review Your Votes" }),
@@ -132,7 +130,7 @@ test.describe("a student voting", () => {
 		await expect(summary).toContainText("3. Alice");
 		await expectNoHorizontalScroll(page);
 
-		await page.getByRole("button", { name: "Submit all votes" }).click();
+		await page.getByRole("button", { name: "Submit Votes" }).click();
 		await page
 			.getByRole("dialog", { name: "Confirm Vote Submission" })
 			.getByRole("button", { name: "Confirm & Submit" })

@@ -97,7 +97,7 @@ export default function AdminDashboardPage() {
 			{/* Header */}
 			<div className="mb-8 flex items-center justify-between">
 				<div>
-					<h1 className="font-bold text-4xl text-gray-900">Elections</h1>
+					<h1 className="text-4xl font-bold text-gray-900">Elections</h1>
 					<p className="text-gray-600">Manage elections, voters, and ballots</p>
 				</div>
 

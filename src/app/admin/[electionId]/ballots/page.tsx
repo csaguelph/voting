@@ -37,7 +37,7 @@ export default async function BallotsPage({
 						<Link href={`/admin/${electionId}`}>← Back to {election.name}</Link>
 					</Button>
 				</div>
-				<h1 className="font-bold text-4xl text-gray-900">Ballot Management</h1>
+				<h1 className="text-4xl font-bold text-gray-900">Ballot Management</h1>
 				<p className="text-gray-600">
 					Create and manage ballots and candidates for {election.name}
 				</p>

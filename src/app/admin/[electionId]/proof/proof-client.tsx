@@ -87,7 +87,7 @@ export function ProofPageClient({ electionId }: ProofPageProps) {
 	if (!merkleInfo) {
 		return (
 			<div className="flex min-h-[400px] items-center justify-center">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+				<Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
 			</div>
 		);
 	}
@@ -96,7 +96,7 @@ export function ProofPageClient({ electionId }: ProofPageProps) {
 		<div className="space-y-6">
 			{/* Header */}
 			<div>
-				<h1 className="mb-2 font-bold text-2xl">
+				<h1 className="mb-2 text-2xl font-bold">
 					Cryptographic Proof Generation
 				</h1>
 				<p className="text-muted-foreground">
@@ -191,9 +191,9 @@ export function ProofPageClient({ electionId }: ProofPageProps) {
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="space-y-4">
-						<div className="rounded-lg border bg-muted/50 p-4">
+						<div className="bg-muted/50 rounded-lg border p-4">
 							<div className="mb-2 flex items-center justify-between">
-								<p className="font-medium text-sm">Root Hash</p>
+								<p className="text-sm font-medium">Root Hash</p>
 								<Button
 									variant="ghost"
 									size="sm"
@@ -205,26 +205,26 @@ export function ProofPageClient({ electionId }: ProofPageProps) {
 									<Copy className="h-4 w-4" />
 								</Button>
 							</div>
-							<p className="break-all font-mono text-xs">
+							<p className="font-mono text-xs break-all">
 								{merkleInfo.merkleRoot}
 							</p>
 						</div>
 
 						<div className="grid gap-4 md:grid-cols-2">
 							<div className="rounded-lg border p-4">
-								<p className="mb-1 text-muted-foreground text-sm">
+								<p className="text-muted-foreground mb-1 text-sm">
 									Votes Included
 								</p>
-								<p className="font-bold text-2xl">
+								<p className="text-2xl font-bold">
 									{merkleInfo.voteCount?.toLocaleString() ?? "N/A"}
 								</p>
 							</div>
 							{treeStats && (
 								<div className="rounded-lg border p-4">
-									<p className="mb-1 text-muted-foreground text-sm">
+									<p className="text-muted-foreground mb-1 text-sm">
 										Tree Depth
 									</p>
-									<p className="font-bold text-2xl">{treeStats.depth} levels</p>
+									<p className="text-2xl font-bold">{treeStats.depth} levels</p>
 								</div>
 							)}
 						</div>
@@ -247,28 +247,28 @@ export function ProofPageClient({ electionId }: ProofPageProps) {
 					<CardContent>
 						<div className="grid gap-4 md:grid-cols-3">
 							<div className="rounded-lg border p-4">
-								<p className="mb-1 text-muted-foreground text-sm">Leaf Nodes</p>
-								<p className="font-bold text-xl">
+								<p className="text-muted-foreground mb-1 text-sm">Leaf Nodes</p>
+								<p className="text-xl font-bold">
 									{treeStats.leafCount.toLocaleString()}
 								</p>
-								<p className="mt-1 text-muted-foreground text-xs">
+								<p className="text-muted-foreground mt-1 text-xs">
 									Individual votes
 								</p>
 							</div>
 							<div className="rounded-lg border p-4">
-								<p className="mb-1 text-muted-foreground text-sm">
+								<p className="text-muted-foreground mb-1 text-sm">
 									Total Layers
 								</p>
-								<p className="font-bold text-xl">{treeStats.layers}</p>
-								<p className="mt-1 text-muted-foreground text-xs">
+								<p className="text-xl font-bold">{treeStats.layers}</p>
+								<p className="text-muted-foreground mt-1 text-xs">
 									From leaves to root
 								</p>
 							</div>
 							<div className="rounded-lg border p-4">
-								<p className="mb-1 text-muted-foreground text-sm">
+								<p className="text-muted-foreground mb-1 text-sm">
 									Root Verification
 								</p>
-								<p className="font-bold text-xl">
+								<p className="text-xl font-bold">
 									{treeStats.rootMatches ? (
 										<Badge variant="default" className="text-base">
 											<CheckCircle className="mr-1 h-3 w-3" />
@@ -281,7 +281,7 @@ export function ProofPageClient({ electionId }: ProofPageProps) {
 										</Badge>
 									)}
 								</p>
-								<p className="mt-1 text-muted-foreground text-xs">
+								<p className="text-muted-foreground mt-1 text-xs">
 									{treeStats.rootMatches
 										? "Root matches stored value"
 										: "Root does not match"}

@@ -49,11 +49,11 @@ function ReferendumResults({ referendum }: { referendum: ReferendumResult }) {
 					</CardHeader>
 					<CardContent>
 						<div className="space-y-2">
-							<div className="font-bold text-3xl">{referendum.yes}</div>
+							<div className="text-3xl font-bold">{referendum.yes}</div>
 							<div className="text-muted-foreground text-sm">
 								{referendum.yesPercentage.toFixed(1)}% of votes
 							</div>
-							<div className="h-2 w-full rounded-full bg-muted">
+							<div className="bg-muted h-2 w-full rounded-full">
 								<div
 									className="h-full rounded-full bg-green-600"
 									style={{ width: `${referendum.yesPercentage}%` }}
@@ -82,11 +82,11 @@ function ReferendumResults({ referendum }: { referendum: ReferendumResult }) {
 					</CardHeader>
 					<CardContent>
 						<div className="space-y-2">
-							<div className="font-bold text-3xl">{referendum.no}</div>
+							<div className="text-3xl font-bold">{referendum.no}</div>
 							<div className="text-muted-foreground text-sm">
 								{referendum.noPercentage.toFixed(1)}% of votes
 							</div>
-							<div className="h-2 w-full rounded-full bg-muted">
+							<div className="bg-muted h-2 w-full rounded-full">
 								<div
 									className="h-full rounded-full bg-red-600"
 									style={{ width: `${referendum.noPercentage}%` }}
@@ -152,7 +152,7 @@ function TieBreakNotes({
 			)}
 			{resolved.length > 0 && (
 				<div className="text-muted-foreground text-sm">
-					<p className="font-medium text-foreground">How ties were broken</p>
+					<p className="text-foreground font-medium">How ties were broken</p>
 					<ul className="mt-1 list-disc space-y-1 pl-5">
 						{resolved.map((line) => (
 							<li key={line}>{line}</li>
@@ -246,7 +246,7 @@ function CandidateResults({
 			</Table>
 
 			{useScore && (
-				<div className="text-center text-muted-foreground text-sm">
+				<div className="text-muted-foreground text-center text-sm">
 					{seatsAvailable} {seatsAvailable === 1 ? "seat" : "seats"} available
 					<br />
 					<span className="text-xs">
@@ -292,7 +292,7 @@ export function ResultsTable({
 								<div className="mt-2 space-y-1">
 									<div className="text-muted-foreground text-sm">
 										Turnout:{" "}
-										<span className="font-medium text-foreground tabular-nums">
+										<span className="text-foreground font-medium tabular-nums">
 											{ballot.participatedCount} students voted
 										</span>{" "}
 										(
@@ -306,7 +306,7 @@ export function ResultsTable({
 									{/* Bar only for admin (same style as monitoring) */}
 									{isAdmin && (
 										<div className="space-y-1">
-											<div className="relative h-6 overflow-hidden rounded-md bg-muted">
+											<div className="bg-muted relative h-6 overflow-hidden rounded-md">
 												<div
 													className={`h-full transition-all duration-300 ${
 														ballot.hasReachedQuorum
@@ -325,7 +325,7 @@ export function ResultsTable({
 													}}
 												/>
 												<div
-													className="absolute top-0 h-full w-0.5 bg-destructive"
+													className="bg-destructive absolute top-0 h-full w-0.5"
 													style={{
 														left: `${Math.min(
 															(ballot.quorumThreshold / ballot.eligibleVoters) *
@@ -336,7 +336,7 @@ export function ResultsTable({
 													title={`Quorum: ${ballot.quorumThreshold} votes (${ballot.quorumPercentage}%)`}
 												/>
 											</div>
-											<div className="flex justify-between text-muted-foreground text-xs">
+											<div className="text-muted-foreground flex justify-between text-xs">
 												<span>{ballot.participatedCount} voted</span>
 												<span>
 													{ballot.quorumThreshold} required ·{" "}
@@ -349,14 +349,14 @@ export function ResultsTable({
 							)}
 						{ballot.eligibleVoters > 0 &&
 							typeof ballot.participatedCount !== "number" && (
-								<div className="mt-2 text-muted-foreground text-sm">
+								<div className="text-muted-foreground mt-2 text-sm">
 									Quorum: {ballot.quorumPercentage}% of eligible →{" "}
 									{ballot.quorumThreshold} required.
 								</div>
 							)}
 					</div>
 					<div className="shrink-0 text-right">
-						<div className="font-bold font-mono text-2xl tabular-nums">
+						<div className="font-mono text-2xl font-bold tabular-nums">
 							{ballot.totalCountedVotes ?? ballot.totalVotes}
 						</div>
 						<div className="text-muted-foreground text-sm">total votes</div>
@@ -372,7 +372,7 @@ export function ResultsTable({
 								<h4 className="mb-1 font-semibold text-blue-900">
 									Quorum Not Met
 								</h4>
-								<p className="text-blue-700 text-sm">
+								<p className="text-sm text-blue-700">
 									{ballot.eligibleVoters > 0 ? (
 										<>
 											{typeof ballot.participatedCount === "number" ? (
@@ -399,7 +399,7 @@ export function ResultsTable({
 					<>
 						{!ballot.hasReachedQuorum && isAdmin && (
 							<div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3">
-								<p className="text-blue-700 text-sm">
+								<p className="text-sm text-blue-700">
 									<strong>Admin View:</strong> Detailed results shown below.
 									Public will only see that quorum was not met.
 								</p>
@@ -416,7 +416,7 @@ export function ResultsTable({
 								<TieBreakNotes ballot={ballot} action={tieBreakAction} />
 							</div>
 						) : (
-							<div className="py-8 text-center text-muted-foreground">
+							<div className="text-muted-foreground py-8 text-center">
 								No results available
 							</div>
 						)}

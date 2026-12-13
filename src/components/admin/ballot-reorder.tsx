@@ -64,7 +64,7 @@ function SortableBallotItem({ ballot }: { ballot: Ballot }) {
 		<div
 			ref={setNodeRef}
 			style={style}
-			className="flex items-center gap-3 rounded-lg border bg-card p-4"
+			className="bg-card flex items-center gap-3 rounded-lg border p-4"
 		>
 			<button
 				{...attributes}
@@ -72,7 +72,7 @@ function SortableBallotItem({ ballot }: { ballot: Ballot }) {
 				className="cursor-grab touch-none active:cursor-grabbing"
 				type="button"
 			>
-				<GripVertical className="h-5 w-5 text-muted-foreground" />
+				<GripVertical className="text-muted-foreground h-5 w-5" />
 			</button>
 
 			<div className="flex-1">
@@ -159,7 +159,7 @@ export function BallotReorder({
 		return (
 			<Card>
 				<CardContent className="py-8">
-					<p className="text-center text-muted-foreground">
+					<p className="text-muted-foreground text-center">
 						No ballots to reorder. Create some ballots first.
 					</p>
 				</CardContent>
