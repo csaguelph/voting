@@ -35,7 +35,11 @@ export function VotingPauseToggle({
 
 	const update = api.admin.updateElection.useMutation({
 		onSuccess: async () => {
-			await utils.election.getById.invalidate({ id: electionId });
+			// The admin dashboard's list shows the paused state too
+			await Promise.all([
+				utils.election.getById.invalidate({ id: electionId }),
+				utils.admin.getAllElections.invalidate(),
+			]);
 			setOpen(false);
 			router.refresh();
 		},

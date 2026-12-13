@@ -526,16 +526,28 @@ describe("a paused election (isActive false)", () => {
 				(e: unknown) => e,
 			);
 
-		// Wait until the submission is blocked on the election row
-		for (let i = 0; i < 200; i++) {
-			const [row] = await db.$queryRaw<{ waiting: number }[]>`
-				SELECT count(*)::int AS waiting FROM pg_stat_activity
-				WHERE wait_event_type = 'Lock' AND query LIKE '%FOR SHARE%'`;
-			if ((row?.waiting ?? 0) > 0) break;
-			await new Promise((r) => setTimeout(r, 25));
+		// Wait until the submission is blocked on the election row, so it
+		// passed the eligibility check before the pause. Release the lock
+		// whatever happens, or the pause transaction would hang.
+		let reachedLock = false;
+		try {
+			for (let i = 0; i < 200 && !reachedLock; i++) {
+				const [row] = await db.$queryRaw<{ waiting: number }[]>`
+					SELECT count(*)::int AS waiting FROM pg_stat_activity
+					WHERE datname = current_database()
+						AND wait_event_type = 'Lock'
+						AND query LIKE '%FROM elections WHERE id = % FOR SHARE%'`;
+				reachedLock = (row?.waiting ?? 0) > 0;
+				if (!reachedLock) await new Promise((r) => setTimeout(r, 25));
+			}
+		} finally {
+			release();
+			await pause;
 		}
-		release();
-		await pause;
+		expect(
+			reachedLock,
+			"the submission should have been waiting on the election row lock",
+		).toBe(true);
 
 		const error = await submission;
 		expect(error).toBeInstanceOf(TRPCError);
