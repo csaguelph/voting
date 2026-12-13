@@ -116,8 +116,8 @@ export function BallotCard({ ballot }: BallotCardProps) {
 				{ballot.type === "REFERENDUM" ? (
 					<div className="space-y-4">
 						{ballot.preamble && (
-							<div className="rounded-md bg-muted p-4">
-								<p className="whitespace-pre-wrap text-sm">{ballot.preamble}</p>
+							<div className="bg-muted rounded-md p-4">
+								<p className="text-sm whitespace-pre-wrap">{ballot.preamble}</p>
 							</div>
 						)}
 						{ballot.question && (
@@ -159,7 +159,7 @@ export function BallotCard({ ballot }: BallotCardProps) {
 									>
 										<CardContent>
 											<div className="font-semibold">YES</div>
-											<div className="mt-1 text-muted-foreground text-sm">
+											<div className="text-muted-foreground mt-1 text-sm">
 												I support this proposal
 											</div>
 										</CardContent>
@@ -186,7 +186,7 @@ export function BallotCard({ ballot }: BallotCardProps) {
 									>
 										<CardContent>
 											<div className="font-semibold">NO</div>
-											<div className="mt-1 text-muted-foreground text-sm">
+											<div className="text-muted-foreground mt-1 text-sm">
 												I oppose this proposal
 											</div>
 										</CardContent>
@@ -212,7 +212,7 @@ export function BallotCard({ ballot }: BallotCardProps) {
 									>
 										<CardContent>
 											<div className="font-semibold">DECLINE</div>
-											<div className="mt-1 text-muted-foreground text-sm">
+											<div className="text-muted-foreground mt-1 text-sm">
 												I choose not to vote on this proposal
 											</div>
 										</CardContent>
@@ -230,7 +230,7 @@ export function BallotCard({ ballot }: BallotCardProps) {
 									{randomizedCandidates[0].name}
 								</h4>
 								{randomizedCandidates[0].statement && (
-									<p className="mt-2 text-muted-foreground text-sm">
+									<p className="text-muted-foreground mt-2 text-sm">
 										{randomizedCandidates[0].statement}
 									</p>
 								)}
@@ -261,7 +261,7 @@ export function BallotCard({ ballot }: BallotCardProps) {
 									>
 										<CardContent>
 											<div className="font-semibold">YES</div>
-											<div className="mt-1 text-muted-foreground text-sm">
+											<div className="text-muted-foreground mt-1 text-sm">
 												I support this candidate
 											</div>
 										</CardContent>
@@ -287,7 +287,7 @@ export function BallotCard({ ballot }: BallotCardProps) {
 									>
 										<CardContent>
 											<div className="font-semibold">NO</div>
-											<div className="mt-1 text-muted-foreground text-sm">
+											<div className="text-muted-foreground mt-1 text-sm">
 												Vote of no confidence
 											</div>
 										</CardContent>
@@ -313,7 +313,7 @@ export function BallotCard({ ballot }: BallotCardProps) {
 									>
 										<CardContent>
 											<div className="font-semibold">DECLINE</div>
-											<div className="mt-1 text-muted-foreground text-sm">
+											<div className="text-muted-foreground mt-1 text-sm">
 												I choose not to vote on this ballot
 											</div>
 										</CardContent>

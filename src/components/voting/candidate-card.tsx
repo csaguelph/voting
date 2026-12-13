@@ -41,7 +41,7 @@ export function CandidateCard({
 							<div className="font-semibold">{name}</div>
 							{statement && (
 								<div
-									className="mt-2 text-muted-foreground text-sm"
+									className="text-muted-foreground mt-2 text-sm"
 									id={`${ballotId}-${id}-statement`}
 								>
 									{statement}

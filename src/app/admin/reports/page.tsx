@@ -43,7 +43,7 @@ export default async function ReportsPage({
 	return (
 		<div className="container mx-auto space-y-6 p-6">
 			<div>
-				<h1 className="mb-2 font-bold text-4xl">Voter Reports</h1>
+				<h1 className="mb-2 text-4xl font-bold">Voter Reports</h1>
 				<p className="text-muted-foreground">
 					Students reporting a problem with their own ballot, such as someone
 					else voting for them. Follow up with each student by email. Reports
@@ -58,10 +58,10 @@ export default async function ReportsPage({
 						href={`/admin/reports?status=${f.value}`}
 						aria-current={f === filter ? "page" : undefined}
 						className={cn(
-							"inline-flex h-9 items-center gap-2 rounded-md border px-4 font-medium text-sm",
+							"inline-flex h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium",
 							f === filter
 								? "border-primary bg-primary text-primary-foreground"
-								: "bg-white hover:bg-accent",
+								: "hover:bg-accent bg-white",
 						)}
 					>
 						{f.label}
@@ -74,13 +74,13 @@ export default async function ReportsPage({
 
 			{reports.length === 0 ? (
 				<Card>
-					<CardContent className="py-10 text-center text-muted-foreground">
+					<CardContent className="text-muted-foreground py-10 text-center">
 						{page > 1 ? (
 							<>
 								No reports on this page.{" "}
 								<Link
 									href={pageHref(1)}
-									className="font-medium text-foreground underline underline-offset-4"
+									className="text-foreground font-medium underline underline-offset-4"
 								>
 									Go to the first page
 								</Link>
@@ -128,14 +128,14 @@ export default async function ReportsPage({
 										<span className="font-medium">{report.voterName}</span>
 										<a
 											href={`mailto:${report.voterEmail}`}
-											className="inline-flex min-w-0 items-center gap-1 break-all text-sm underline underline-offset-4"
+											className="inline-flex min-w-0 items-center gap-1 text-sm break-all underline underline-offset-4"
 										>
 											<Mail className="size-4 shrink-0" aria-hidden="true" />
 											{report.voterEmail}
 										</a>
 									</div>
 									{report.details ? (
-										<p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-sm">
+										<p className="bg-muted rounded-md p-3 text-sm break-words whitespace-pre-wrap">
 											{report.details}
 										</p>
 									) : (

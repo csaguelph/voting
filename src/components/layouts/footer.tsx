@@ -7,12 +7,12 @@ export function Footer() {
 	const gitCommit = process.env.NEXT_PUBLIC_GIT_COMMIT_SHA;
 
 	return (
-		<footer className="mt-auto border-gray-200 border-t bg-white">
+		<footer className="mt-auto border-t border-gray-200 bg-white">
 			<div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
 				<div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-					<div className="text-center text-gray-600 text-sm sm:text-left">
+					<div className="text-center text-sm text-gray-600 sm:text-left">
 						<p>© {new Date().getFullYear()} Central Student Association</p>
-						<p className="text-gray-500 text-xs">
+						<p className="text-xs text-gray-500">
 							Secure, transparent, and verifiable elections
 						</p>
 						{gitCommit && (
@@ -20,7 +20,7 @@ export function Footer() {
 								href={`https://github.com/csaguelph/voting/commit/${gitCommit}`}
 								target="_blank"
 								rel="noopener noreferrer"
-								className="flex items-center gap-1 font-mono text-gray-400 text-xs hover:text-gray-600 hover:underline"
+								className="flex items-center gap-1 font-mono text-xs text-gray-400 hover:text-gray-600 hover:underline"
 							>
 								<GitCommit className="h-3 w-3" />
 								{gitCommit.slice(0, 7)}

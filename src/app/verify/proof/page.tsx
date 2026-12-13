@@ -29,8 +29,8 @@ export default function Page() {
 					<div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-purple-100">
 						<Shield className="h-10 w-10 text-purple-600" />
 					</div>
-					<h1 className="font-bold text-3xl">Merkle Proof Verification</h1>
-					<p className="mt-2 text-muted-foreground">
+					<h1 className="text-3xl font-bold">Merkle Proof Verification</h1>
+					<p className="text-muted-foreground mt-2">
 						Generate and verify cryptographic proof of vote inclusion
 					</p>
 				</div>
@@ -101,7 +101,7 @@ export default function Page() {
 							<h4 className="mb-2 font-semibold text-blue-900">
 								Why This Matters
 							</h4>
-							<p className="text-blue-800 text-sm">
+							<p className="text-sm text-blue-800">
 								Merkle proofs provide mathematical certainty that every vote was
 								counted, without requiring trust in the election administrators.
 								Anyone can independently verify the proof.

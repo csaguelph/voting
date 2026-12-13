@@ -33,7 +33,7 @@ export default function PublicResultsPage() {
 				<div className="mx-auto max-w-6xl">
 					<div className="flex items-center justify-center py-12">
 						<div className="text-center">
-							<div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+							<div className="border-primary mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-4 border-t-transparent" />
 							<p className="text-muted-foreground">Loading results...</p>
 						</div>
 					</div>
@@ -49,8 +49,8 @@ export default function PublicResultsPage() {
 					<Card>
 						<CardContent className="pt-6">
 							<div className="text-center">
-								<AlertCircle className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-								<h3 className="mb-2 font-semibold text-lg">
+								<AlertCircle className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
+								<h3 className="mb-2 text-lg font-semibold">
 									Results Not Available
 								</h3>
 								<p className="text-muted-foreground">
@@ -69,12 +69,12 @@ export default function PublicResultsPage() {
 			<div className="mx-auto max-w-6xl space-y-6">
 				{/* Header */}
 				<div className="text-center">
-					<h1 className="mb-2 font-bold text-4xl">{results.electionName}</h1>
+					<h1 className="mb-2 text-4xl font-bold">{results.electionName}</h1>
 					<p className="text-muted-foreground text-xl">
 						Unofficial Election Results
 					</p>
 					{results.isPublished && results.publishedAt && (
-						<p className="mt-2 text-muted-foreground text-sm">
+						<p className="text-muted-foreground mt-2 text-sm">
 							Published on {formatDate(results.publishedAt)}
 						</p>
 					)}
@@ -93,7 +93,7 @@ export default function PublicResultsPage() {
 								</Badge>
 							)}
 						</div>
-						<p className="mt-2 text-center text-muted-foreground text-sm">
+						<p className="text-muted-foreground mt-2 text-center text-sm">
 							These results are unofficial and will be deemed official after
 							approval by the CSA Board of Directors at the next board meeting.
 						</p>
@@ -111,16 +111,16 @@ export default function PublicResultsPage() {
 						</CardHeader>
 						<CardContent>
 							<div className="space-y-2">
-								<div className="font-bold text-3xl">
+								<div className="text-3xl font-bold">
 									{results.turnoutPercentage.toFixed(1)}%
 								</div>
 								<div className="text-muted-foreground text-sm">
 									{results.totalVoted.toLocaleString()} out of{" "}
 									{results.totalEligibleVoters.toLocaleString()} eligible voters
 								</div>
-								<div className="h-2 w-full rounded-full bg-muted">
+								<div className="bg-muted h-2 w-full rounded-full">
 									<div
-										className="h-full rounded-full bg-primary"
+										className="bg-primary h-full rounded-full"
 										style={{ width: `${results.turnoutPercentage}%` }}
 									/>
 								</div>
@@ -137,7 +137,7 @@ export default function PublicResultsPage() {
 						</CardHeader>
 						<CardContent>
 							<div className="space-y-2">
-								<div className="font-bold text-3xl">
+								<div className="text-3xl font-bold">
 									{results.ballots.length}
 								</div>
 								<div className="text-muted-foreground text-sm">
@@ -156,7 +156,7 @@ export default function PublicResultsPage() {
 						</CardHeader>
 						<CardContent>
 							<div className="space-y-2">
-								<div className="font-bold text-3xl">
+								<div className="text-3xl font-bold">
 									{results.ballots
 										.reduce((sum, b) => sum + b.totalVotes, 0)
 										.toLocaleString()}
@@ -203,7 +203,7 @@ export default function PublicResultsPage() {
 											{w.ballotTitle}
 										</span>
 										{w.statusReason && (
-											<span className="w-full text-muted-foreground text-sm">
+											<span className="text-muted-foreground w-full text-sm">
 												{w.statusReason}
 											</span>
 										)}
@@ -247,7 +247,7 @@ export default function PublicResultsPage() {
 				{/* Results for each ballot */}
 				<div className="space-y-8">
 					<div className="flex items-center justify-between">
-						<h2 className="font-bold text-2xl">Detailed Results</h2>
+						<h2 className="text-2xl font-bold">Detailed Results</h2>
 						<Button
 							variant="outline"
 							onClick={() => setShowCharts(!showCharts)}
@@ -268,7 +268,7 @@ export default function PublicResultsPage() {
 				{/* Footer */}
 				<Card>
 					<CardContent className="pt-6">
-						<div className="text-center text-muted-foreground text-sm">
+						<div className="text-muted-foreground text-center text-sm">
 							<p>
 								For questions about these results, please contact the Chief
 								Returning Officer (CRO) at the Central Student Association.

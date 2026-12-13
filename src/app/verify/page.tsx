@@ -28,8 +28,8 @@ export default function VerifyPage() {
 					<div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-blue-100">
 						<Shield className="h-10 w-10 text-blue-600" />
 					</div>
-					<h1 className="font-bold text-3xl">Vote Verification Portal</h1>
-					<p className="mt-2 text-muted-foreground">
+					<h1 className="text-3xl font-bold">Vote Verification Portal</h1>
+					<p className="text-muted-foreground mt-2">
 						Verify that your vote was counted in the election
 					</p>
 				</div>
@@ -83,7 +83,7 @@ export default function VerifyPage() {
 						<div className="grid gap-6 md:grid-cols-2">
 							<div>
 								<div className="mb-3 flex items-center gap-2">
-									<div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-600 text-sm">
+									<div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-600">
 										1
 									</div>
 									<h3 className="font-semibold">Receive Your Hash</h3>
@@ -96,7 +96,7 @@ export default function VerifyPage() {
 
 							<div>
 								<div className="mb-3 flex items-center gap-2">
-									<div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-600 text-sm">
+									<div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-600">
 										2
 									</div>
 									<h3 className="font-semibold">Enter Your Hash</h3>
@@ -109,7 +109,7 @@ export default function VerifyPage() {
 
 							<div>
 								<div className="mb-3 flex items-center gap-2">
-									<div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-600 text-sm">
+									<div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-600">
 										3
 									</div>
 									<h3 className="font-semibold">Check Status</h3>
@@ -122,7 +122,7 @@ export default function VerifyPage() {
 
 							<div>
 								<div className="mb-3 flex items-center gap-2">
-									<div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100 font-semibold text-green-700 text-sm">
+									<div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-100 text-sm font-semibold text-green-700">
 										<CheckCircle className="h-4 w-4" />
 									</div>
 									<h3 className="font-semibold">Vote Confirmed</h3>
@@ -135,12 +135,12 @@ export default function VerifyPage() {
 						</div>
 
 						{/* Privacy Notice */}
-						<div className="rounded-lg border bg-muted/50 p-4">
+						<div className="bg-muted/50 rounded-lg border p-4">
 							<h4 className="mb-2 flex items-center gap-2 font-semibold">
 								<Shield className="h-4 w-4" />
 								Privacy & Security
 							</h4>
-							<ul className="space-y-1 text-muted-foreground text-sm">
+							<ul className="text-muted-foreground space-y-1 text-sm">
 								<li>• Your vote hash does not reveal who you voted for</li>
 								<li>• Only you have access to your specific vote hash</li>
 								<li>

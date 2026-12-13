@@ -5,6 +5,7 @@ A transparent, verifiable online voting system for the Central Student Associati
 ## Features
 
 ### 🗳️ Comprehensive Voting System
+
 - **Multiple Ballot Types**: Executive positions, Director positions by college, and Referendums
 - **Secure Authentication**: Microsoft Entra ID (M365) integration for student authentication
 - **Vote Verification**: Cryptographic vote hashing with SHA-256 for public verification
@@ -13,6 +14,7 @@ A transparent, verifiable online voting system for the Central Student Associati
 - **Double-Vote Prevention**: Database constraints and tracking prevent duplicate voting
 
 ### 👨‍💼 Admin Dashboard
+
 - **Election Management**: Create, edit, and manage elections with start/end times
 - **CSV Voter Import**: Bulk import 30,000+ voters with batch processing and validation
 - **Ballot Builder**: Create ballots with drag-and-drop candidate management
@@ -21,12 +23,14 @@ A transparent, verifiable online voting system for the Central Student Associati
 - **Referendum Support**: Create Yes/No referendum ballots with preamble and sponsorship
 
 ### 📊 Results & Transparency
+
 - **Real-Time Statistics**: Monitor voter turnout and participation by college
 - **Export Options**: Download results in CSV, JSON, and text formats
 - **Public Verification**: Anyone can verify vote hashes without revealing vote choice
 - **Audit Logging**: Complete audit trail of all system actions
 
 ### 🔒 Security & Privacy
+
 - **Cryptographic Hashing**: SHA-256 hashing for vote integrity
 - **Merkle Trees**: Cryptographic proof of vote inclusion
 - **Audit Logs**: Immutable audit trail for compliance
@@ -56,37 +60,44 @@ A transparent, verifiable online voting system for the Central Student Associati
 ### Installation
 
 1. **Clone the repository**
+
    ```bash
    git clone https://github.com/csaguelph/voting.git
    cd voting
    ```
 
 2. **Install dependencies**
+
    ```bash
    pnpm install
    ```
 
 3. **Set up environment variables**
+
    ```bash
    cp .env.example .env
    ```
 
 4. **Start the database** (using Docker)
+
    ```bash
    docker-compose up -d
    ```
 
 5. **Run database migrations**
+
    ```bash
    pnpm prisma migrate
    ```
 
 6. **Seed the database** (optional, for development)
+
    ```bash
    pnpm db:seed
    ```
 
 7. **Start the development server**
+
    ```bash
    pnpm dev
    ```

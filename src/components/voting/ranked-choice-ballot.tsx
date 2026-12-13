@@ -211,7 +211,7 @@ export function RankedChoiceBallot({
 					<CardContent className="py-6">
 						<div className="text-center">
 							<p className="font-semibold">You have chosen to abstain</p>
-							<p className="mt-2 text-muted-foreground text-sm">
+							<p className="text-muted-foreground mt-2 text-sm">
 								You will not rank any candidates for this ballot
 							</p>
 						</div>
@@ -232,12 +232,12 @@ export function RankedChoiceBallot({
 	return (
 		<div className="space-y-6">
 			{/* Instructions */}
-			<div className="rounded-lg bg-muted/50 p-4">
+			<div className="bg-muted/50 rounded-lg p-4">
 				<div className="flex items-start gap-3">
-					<AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+					<AlertCircle className="text-muted-foreground mt-0.5 h-5 w-5 shrink-0" />
 					<div className="space-y-2 text-sm">
 						<p className="font-medium">Ranked Choice Voting Instructions:</p>
-						<ul className="ml-4 list-disc space-y-1 text-muted-foreground">
+						<ul className="text-muted-foreground ml-4 list-disc space-y-1">
 							<li>
 								Rank candidates in order of preference (1st choice, 2nd choice,
 								etc.)
@@ -252,19 +252,19 @@ export function RankedChoiceBallot({
 							</li>
 							<li>
 								Use{" "}
-								<kbd className="rounded bg-background px-1.5 py-0.5 font-mono text-xs">
+								<kbd className="bg-background rounded px-1.5 py-0.5 font-mono text-xs">
 									↑
 								</kbd>{" "}
 								/
-								<kbd className="rounded bg-background px-1.5 py-0.5 font-mono text-xs">
+								<kbd className="bg-background rounded px-1.5 py-0.5 font-mono text-xs">
 									↓
 								</kbd>{" "}
 								to navigate,{" "}
-								<kbd className="rounded bg-background px-1.5 py-0.5 font-mono text-xs">
+								<kbd className="bg-background rounded px-1.5 py-0.5 font-mono text-xs">
 									⌘↑
 								</kbd>{" "}
 								/
-								<kbd className="rounded bg-background px-1.5 py-0.5 font-mono text-xs">
+								<kbd className="bg-background rounded px-1.5 py-0.5 font-mono text-xs">
 									⌘↓
 								</kbd>{" "}
 								to reorder
@@ -277,7 +277,7 @@ export function RankedChoiceBallot({
 			{/* Ranked candidates */}
 			{rankedCandidates.length > 0 && (
 				<div>
-					<h3 className="mb-3 font-semibold text-sm">
+					<h3 className="mb-3 text-sm font-semibold">
 						Your Rankings ({rankedCandidates.length})
 					</h3>
 					<ul className="space-y-2" aria-label="Your ranked candidates">
@@ -323,10 +323,10 @@ export function RankedChoiceBallot({
 												{/* On phones the buttons wrap below the name, leaving it room */}
 												<div className="flex flex-wrap items-start gap-x-3 gap-y-1 sm:flex-nowrap">
 													<div
-														className="flex shrink-0 cursor-grab touch-none select-none flex-col items-center active:cursor-grabbing"
+														className="flex shrink-0 cursor-grab touch-none flex-col items-center select-none active:cursor-grabbing"
 														aria-hidden="true"
 													>
-														<GripVertical className="h-5 w-5 text-muted-foreground" />
+														<GripVertical className="text-muted-foreground h-5 w-5" />
 													</div>
 
 													<Badge
@@ -341,7 +341,7 @@ export function RankedChoiceBallot({
 													<div className="min-w-0 flex-1">
 														<p className="font-semibold">{candidate.name}</p>
 														{candidate.statement && (
-															<p className="mt-1 whitespace-pre-wrap text-muted-foreground text-sm">
+															<p className="text-muted-foreground mt-1 text-sm whitespace-pre-wrap">
 																{candidate.statement}
 															</p>
 														)}
@@ -401,19 +401,19 @@ export function RankedChoiceBallot({
 			{/* Unranked candidates */}
 			{unrankedCandidates.length > 0 && (
 				<div>
-					<h3 className="mb-3 font-semibold text-sm">
+					<h3 className="mb-3 text-sm font-semibold">
 						Available Candidates ({unrankedCandidates.length})
 					</h3>
 					<ul className="space-y-2" aria-label="Available candidates to rank">
 						{unrankedCandidates.map((candidate) => (
 							<li key={candidate.id}>
-								<Card className="transition-all hover:border-primary/50">
+								<Card className="hover:border-primary/50 transition-all">
 									<CardContent className="py-3">
 										<div className="flex items-start gap-3">
 											<div className="min-w-0 flex-1">
 												<p className="font-semibold">{candidate.name}</p>
 												{candidate.statement && (
-													<p className="mt-1 whitespace-pre-wrap text-muted-foreground text-sm">
+													<p className="text-muted-foreground mt-1 text-sm whitespace-pre-wrap">
 														{candidate.statement}
 													</p>
 												)}
@@ -439,7 +439,7 @@ export function RankedChoiceBallot({
 
 			{/* Abstain option */}
 			<div className="border-t pt-4">
-				<p className="mb-3 text-muted-foreground text-sm">
+				<p className="text-muted-foreground mb-3 text-sm">
 					Or choose to abstain from this ballot:
 				</p>
 				<Button

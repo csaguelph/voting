@@ -41,7 +41,7 @@ function getCategoryColor(
 export function AuditLogTable({ logs }: AuditLogTableProps) {
 	if (logs.length === 0) {
 		return (
-			<div className="py-12 text-center text-muted-foreground">
+			<div className="text-muted-foreground py-12 text-center">
 				No audit logs found for the selected filters.
 			</div>
 		);
@@ -102,10 +102,10 @@ export function AuditLogTable({ logs }: AuditLogTableProps) {
 								</TableCell>
 								<TableCell>
 									<details className="text-xs">
-										<summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+										<summary className="text-muted-foreground hover:text-foreground cursor-pointer">
 											View details
 										</summary>
-										<pre className="mt-2 max-w-md overflow-auto rounded bg-muted p-2">
+										<pre className="bg-muted mt-2 max-w-md overflow-auto rounded p-2">
 											{JSON.stringify(details, null, 2)}
 										</pre>
 									</details>

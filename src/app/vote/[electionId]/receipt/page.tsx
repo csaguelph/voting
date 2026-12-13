@@ -29,11 +29,11 @@ export default async function ReceiptPage({
 		console.error("Error loading receipt:", error);
 		return (
 			<div className="container mx-auto max-w-2xl py-12">
-				<div className="rounded-lg border border-destructive/50 bg-destructive/10 p-6">
-					<h2 className="font-semibold text-destructive text-xl">
+				<div className="border-destructive/50 bg-destructive/10 rounded-lg border p-6">
+					<h2 className="text-destructive text-xl font-semibold">
 						Error Loading Receipt
 					</h2>
-					<p className="mt-2 text-muted-foreground">
+					<p className="text-muted-foreground mt-2">
 						Unable to load your voting receipt. Please contact support if this
 						issue persists.
 					</p>

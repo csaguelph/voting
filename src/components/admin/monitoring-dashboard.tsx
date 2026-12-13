@@ -31,7 +31,7 @@ export function MonitoringDashboard({ electionId }: MonitoringDashboardProps) {
 		return (
 			<Card>
 				<CardContent className="py-8">
-					<p className="text-center text-destructive">
+					<p className="text-destructive text-center">
 						Failed to load monitoring data
 					</p>
 				</CardContent>
@@ -58,7 +58,7 @@ export function MonitoringDashboard({ electionId }: MonitoringDashboardProps) {
 								</p>
 							</div>
 							<div>
-								<p className="font-bold text-3xl text-primary">
+								<p className="text-primary text-3xl font-bold">
 									{data.turnoutPercentage.toFixed(1)}%
 								</p>
 							</div>
@@ -90,13 +90,13 @@ export function MonitoringDashboard({ electionId }: MonitoringDashboardProps) {
 												({college.voted}/{college.eligible})
 											</span>
 										</div>
-										<span className="font-semibold text-sm">
+										<span className="text-sm font-semibold">
 											{college.turnoutPercentage.toFixed(1)}%
 										</span>
 									</div>
-									<div className="relative h-8 overflow-hidden rounded-full bg-muted">
+									<div className="bg-muted relative h-8 overflow-hidden rounded-full">
 										<div
-											className="h-full rounded-full bg-primary transition-all duration-500"
+											className="bg-primary h-full rounded-full transition-all duration-500"
 											style={{ width: `${college.turnoutPercentage}%` }}
 										/>
 									</div>
@@ -184,7 +184,7 @@ export function MonitoringDashboard({ electionId }: MonitoringDashboardProps) {
 
 									{/* Visual bar showing vote progress */}
 									<div className="space-y-1">
-										<div className="relative h-8 overflow-hidden rounded-lg bg-muted">
+										<div className="bg-muted relative h-8 overflow-hidden rounded-lg">
 											{/* Votes received bar */}
 											<div
 												className={`h-full transition-all duration-500 ${
@@ -200,7 +200,7 @@ export function MonitoringDashboard({ electionId }: MonitoringDashboardProps) {
 											{/* Quorum threshold marker (hide when no eligible to avoid division by zero) */}
 											{hasEligible && (
 												<div
-													className="absolute top-0 h-full w-0.5 bg-destructive"
+													className="bg-destructive absolute top-0 h-full w-0.5"
 													style={{
 														left: `${Math.min(
 															(ballot.quorumThreshold / ballot.eligibleVoters) *
@@ -212,7 +212,7 @@ export function MonitoringDashboard({ electionId }: MonitoringDashboardProps) {
 												/>
 											)}
 										</div>
-										<div className="flex justify-between text-muted-foreground text-xs">
+										<div className="text-muted-foreground flex justify-between text-xs">
 											<span>
 												{ballot.voteCount} votes (
 												{hasEligible
@@ -236,7 +236,7 @@ export function MonitoringDashboard({ electionId }: MonitoringDashboardProps) {
 			</Card>
 
 			{/* Last Updated */}
-			<p className="text-center text-muted-foreground text-xs">
+			<p className="text-muted-foreground text-center text-xs">
 				Last updated:{" "}
 				{formatInAppTz(new Date(data.lastUpdated), {
 					hour: "2-digit",

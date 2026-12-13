@@ -92,11 +92,11 @@ export function ReportForm({
 
 	if (sent) {
 		return (
-			<div className="mx-auto max-w-2xl rounded-lg border bg-card p-6">
+			<div className="bg-card mx-auto max-w-2xl rounded-lg border p-6">
 				<h1
 					ref={sentRef}
 					tabIndex={-1}
-					className="flex items-center gap-2 font-bold text-2xl outline-none"
+					className="flex items-center gap-2 text-2xl font-bold outline-none"
 				>
 					<CheckCircle
 						className="size-6 shrink-0 text-green-700"
@@ -104,9 +104,9 @@ export function ReportForm({
 					/>
 					Report Sent
 				</h1>
-				<p className="mt-2 text-muted-foreground">
+				<p className="text-muted-foreground mt-2">
 					Thank you. The Chief Returning Officer will follow up with you at{" "}
-					<strong className="break-all font-medium text-foreground">
+					<strong className="text-foreground font-medium break-all">
 						{fileReport.data.email}
 					</strong>
 					.
@@ -121,10 +121,10 @@ export function ReportForm({
 	return (
 		<div className="mx-auto max-w-2xl space-y-6">
 			<header>
-				<h1 className="text-balance font-bold text-3xl">
+				<h1 className="text-3xl font-bold text-balance">
 					Report a Problem to the CRO
 				</h1>
-				<p className="mt-2 break-words text-muted-foreground">{electionName}</p>
+				<p className="text-muted-foreground mt-2 break-words">{electionName}</p>
 			</header>
 
 			<div className="space-y-3">
@@ -143,7 +143,7 @@ export function ReportForm({
 						href="https://csaonline.ca/elections-complaint"
 						target="_blank"
 						rel="noopener noreferrer"
-						className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
+						className="text-foreground inline-flex items-center gap-1 font-medium underline underline-offset-4"
 					>
 						csaonline.ca/elections-complaint
 						<ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
@@ -156,7 +156,7 @@ export function ReportForm({
 			<form
 				onSubmit={handleSubmit}
 				noValidate
-				className="space-y-6 rounded-lg border bg-card p-5 sm:p-6"
+				className="bg-card space-y-6 rounded-lg border p-5 sm:p-6"
 			>
 				<ReportFields
 					idPrefix="report"

@@ -33,7 +33,7 @@ export default async function AuthErrorPage({
 		<div className="flex min-h-screen flex-col items-center justify-center bg-linear-to-br from-slate-50 to-slate-100 px-4">
 			<Card className="w-full max-w-md">
 				<CardHeader className="space-y-1">
-					<CardTitle className="text-center text-2xl text-destructive">
+					<CardTitle className="text-destructive text-center text-2xl">
 						Authentication Error
 					</CardTitle>
 					<CardDescription className="text-center">
@@ -41,9 +41,9 @@ export default async function AuthErrorPage({
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="flex flex-col items-center gap-4">
-					<div className="rounded-full bg-destructive/10 p-3">
+					<div className="bg-destructive/10 rounded-full p-3">
 						<svg
-							className="size-6 text-destructive"
+							className="text-destructive size-6"
 							fill="none"
 							strokeLinecap="round"
 							strokeLinejoin="round"
@@ -56,7 +56,7 @@ export default async function AuthErrorPage({
 						</svg>
 					</div>
 					{error && (
-						<p className="text-center text-muted-foreground text-sm">
+						<p className="text-muted-foreground text-center text-sm">
 							Error code: {error}
 						</p>
 					)}

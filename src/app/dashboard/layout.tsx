@@ -42,7 +42,7 @@ export default function DashboardLayout({
 	return (
 		<div className="flex min-h-screen flex-col bg-gray-50">
 			{/* Navbar */}
-			<nav className="border-gray-200 border-b bg-white">
+			<nav className="border-b border-gray-200 bg-white">
 				<div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
 					<div className="flex h-16 items-center justify-between">
 						{/* Logo and Navigation */}
@@ -50,7 +50,7 @@ export default function DashboardLayout({
 							{/* Logo */}
 							<Link
 								href="/dashboard"
-								className="flex items-center gap-2 font-bold text-xl"
+								className="flex items-center gap-2 text-xl font-bold"
 							>
 								<IconAsterisk className="h-8 w-8" />
 								<span className="sr-only text-gray-900 sm:not-sr-only sm:block">
@@ -66,7 +66,7 @@ export default function DashboardLayout({
 										<Link
 											key={item.name}
 											href={item.href}
-											className={`flex items-center gap-2 rounded-md px-3 py-2 font-medium text-sm transition-colors ${
+											className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
 												isActive
 													? "bg-gray-100 text-gray-900"
 													: "text-gray-700 hover:bg-gray-50 hover:text-gray-900"
@@ -99,10 +99,10 @@ export default function DashboardLayout({
 												<User className="h-4 w-4" />
 											</div>
 											<div className="sr-only flex-col items-start text-left sm:not-sr-only sm:flex">
-												<span className="font-medium text-gray-900 text-sm">
+												<span className="text-sm font-medium text-gray-900">
 													{session.user.name || "Student"}
 												</span>
-												<span className="text-gray-500 text-xs">
+												<span className="text-xs text-gray-500">
 													{session.user.role}
 												</span>
 											</div>
@@ -112,7 +112,7 @@ export default function DashboardLayout({
 										<DropdownMenuLabel>
 											<div className="flex flex-col">
 												<span>{session.user.name || "Student"}</span>
-												<span className="font-normal text-gray-500 text-xs">
+												<span className="text-xs font-normal text-gray-500">
 													{session.user.email}
 												</span>
 											</div>
@@ -149,7 +149,7 @@ export default function DashboardLayout({
 
 					{/* Mobile Navigation */}
 					{mobileMenuOpen && (
-						<div className="border-gray-200 border-t py-4 md:hidden">
+						<div className="border-t border-gray-200 py-4 md:hidden">
 							<div className="flex flex-col gap-1">
 								{navigation.map((item) => {
 									const isActive = isActivePath(item.href);
@@ -157,7 +157,7 @@ export default function DashboardLayout({
 										<Link
 											key={item.name}
 											href={item.href}
-											className={`flex items-center gap-2 rounded-md px-3 py-2 font-medium text-sm transition-colors ${
+											className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
 												isActive
 													? "bg-gray-100 text-gray-900"
 													: "text-gray-700 hover:bg-gray-50 hover:text-gray-900"
@@ -180,12 +180,12 @@ export default function DashboardLayout({
 			</main>
 
 			{/* Footer */}
-			<footer className="mt-auto border-gray-200 border-t bg-white">
+			<footer className="mt-auto border-t border-gray-200 bg-white">
 				<div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
 					<div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-						<div className="text-center text-gray-600 text-sm sm:text-left">
+						<div className="text-center text-sm text-gray-600 sm:text-left">
 							<p>© 2025 Central Student Association</p>
-							<p className="text-gray-500 text-xs">
+							<p className="text-xs text-gray-500">
 								Secure, transparent, and verifiable elections
 							</p>
 						</div>

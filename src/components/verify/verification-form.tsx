@@ -156,7 +156,7 @@ export function VerificationForm() {
 					</div>
 
 					{/* Integrity check option */}
-					<div className="space-y-3 rounded-lg border bg-muted/50 p-4">
+					<div className="bg-muted/50 space-y-3 rounded-lg border p-4">
 						<div className="flex items-center gap-2">
 							<input
 								type="checkbox"
@@ -237,17 +237,17 @@ export function VerificationForm() {
 							<div className="grid gap-4 md:grid-cols-3">
 								<div className="rounded-lg border p-4">
 									<p className="text-muted-foreground text-sm">Total Hashes</p>
-									<p className="font-bold text-2xl">{results.length}</p>
+									<p className="text-2xl font-bold">{results.length}</p>
 								</div>
 								<div className="rounded-lg border p-4">
 									<p className="text-muted-foreground text-sm">Verified</p>
-									<p className="font-bold text-2xl text-green-700">
+									<p className="text-2xl font-bold text-green-700">
 										{results.filter((r) => r.exists).length}
 									</p>
 								</div>
 								<div className="rounded-lg border p-4">
 									<p className="text-muted-foreground text-sm">Not Found</p>
-									<p className="font-bold text-2xl text-red-600">
+									<p className="text-2xl font-bold text-red-600">
 										{results.filter((r) => !r.exists).length}
 									</p>
 								</div>
@@ -277,7 +277,7 @@ export function VerificationForm() {
 													{result.exists ? "Vote Verified" : "Not Found"}
 												</p>
 											</div>
-											<p className="break-all font-mono text-muted-foreground text-xs">
+											<p className="text-muted-foreground font-mono text-xs break-all">
 												{result.voteHash}
 											</p>
 											{/* Show integrity status if checked */}
@@ -286,14 +286,14 @@ export function VerificationForm() {
 													{result.isValid ? (
 														<div className="flex items-center gap-2">
 															<CheckCircle className="h-4 w-4 text-green-600" />
-															<span className="font-medium text-green-700 text-sm">
+															<span className="text-sm font-medium text-green-700">
 																Integrity verified - no tampering detected
 															</span>
 														</div>
 													) : (
 														<div className="flex items-start gap-2">
 															<AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-															<span className="font-medium text-red-700 text-sm">
+															<span className="text-sm font-medium text-red-700">
 																{result.message}
 															</span>
 														</div>

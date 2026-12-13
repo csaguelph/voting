@@ -17,7 +17,7 @@ export default async function SettingsPage() {
 						<Link href="/admin">← Back to Dashboard</Link>
 					</Button>
 				</div>
-				<h1 className="font-bold text-4xl text-gray-900">Global Settings</h1>
+				<h1 className="text-4xl font-bold text-gray-900">Global Settings</h1>
 				<p className="text-gray-600">
 					Configure system-wide settings for the CSA voting platform
 				</p>

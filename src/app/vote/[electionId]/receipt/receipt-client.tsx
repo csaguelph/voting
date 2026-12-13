@@ -199,8 +199,8 @@ Visit the verification portal to confirm your vote.
 					<div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
 						<CheckCircle className="h-10 w-10 text-green-600" />
 					</div>
-					<h1 className="font-bold text-3xl">Vote Recorded</h1>
-					<p className="mt-2 text-muted-foreground">
+					<h1 className="text-3xl font-bold">Vote Recorded</h1>
+					<p className="text-muted-foreground mt-2">
 						Your vote has been successfully recorded.
 					</p>
 				</div>
@@ -237,8 +237,8 @@ Visit the verification portal to confirm your vote.
 				<div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
 					<CheckCircle className="h-10 w-10 text-green-600" />
 				</div>
-				<h1 className="font-bold text-3xl">Vote Submitted Successfully!</h1>
-				<p className="mt-2 text-muted-foreground">
+				<h1 className="text-3xl font-bold">Vote Submitted Successfully!</h1>
+				<p className="text-muted-foreground mt-2">
 					Your vote has been recorded. Save this receipt for verification.
 				</p>
 			</div>
@@ -280,7 +280,7 @@ Visit the verification portal to confirm your vote.
 							{voteData.votes.map((vote) => (
 								<div
 									key={vote.ballotId}
-									className="rounded-lg border bg-muted/50 p-4"
+									className="bg-muted/50 rounded-lg border p-4"
 								>
 									<div className="mb-2 flex items-center justify-between">
 										<p className="font-medium">
@@ -288,20 +288,20 @@ Visit the verification portal to confirm your vote.
 										</p>
 										<Badge variant="secondary">Verified</Badge>
 									</div>
-									<div className="break-all rounded bg-black/5 p-2 font-mono text-xs">
+									<div className="rounded bg-black/5 p-2 font-mono text-xs break-all">
 										{vote.voteHash}
 									</div>
 
 									{/* Show Merkle Proof if available */}
 									{merkleProofs[vote.voteHash] && (
 										<div className="mt-3 rounded border border-purple-200 bg-purple-50 p-3">
-											<div className="mb-2 flex items-center gap-2 text-purple-900 text-sm">
+											<div className="mb-2 flex items-center gap-2 text-sm text-purple-900">
 												<Lock className="h-4 w-4" />
 												<span className="font-semibold">
 													Merkle Proof Available
 												</span>
 											</div>
-											<p className="mb-2 text-purple-800 text-xs">
+											<p className="mb-2 text-xs text-purple-800">
 												Cryptographic proof of inclusion (
 												{merkleProofs[vote.voteHash]?.proof.length ?? 0} hashes)
 											</p>

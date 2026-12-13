@@ -20,7 +20,7 @@ function ComplaintLink() {
 			href={COMPLAINT_URL}
 			target="_blank"
 			rel="noopener noreferrer"
-			className="inline-flex items-center gap-1 break-all font-medium underline underline-offset-4 hover:decoration-2"
+			className="inline-flex items-center gap-1 font-medium break-all underline underline-offset-4 hover:decoration-2"
 		>
 			csaonline.ca/elections-complaint
 			<ExternalLink className="size-4 shrink-0" aria-hidden="true" />
@@ -120,10 +120,10 @@ export function BeforeYouVote({
 	return (
 		<div className="mx-auto max-w-2xl space-y-6">
 			<header>
-				<h1 className="font-bold text-3xl">Before You Vote</h1>
-				<p className="mt-2 text-muted-foreground">
+				<h1 className="text-3xl font-bold">Before You Vote</h1>
+				<p className="text-muted-foreground mt-2">
 					Voting as{" "}
-					<strong className="break-words font-semibold text-foreground">
+					<strong className="text-foreground font-semibold break-words">
 						{voterName}
 					</strong>
 				</p>
@@ -143,7 +143,7 @@ export function BeforeYouVote({
 					<div className="min-w-0 space-y-3">
 						<h2
 							id="campaign-rules-heading"
-							className="text-balance font-semibold text-xl"
+							className="text-xl font-semibold text-balance"
 						>
 							Only you can fill out your ballot
 						</h2>
@@ -167,11 +167,11 @@ export function BeforeYouVote({
 					tabIndex={-1}
 					role="alert"
 					aria-labelledby="locked-heading"
-					className="rounded-lg border border-destructive/50 bg-destructive/10 p-5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:p-6"
+					className="border-destructive/50 bg-destructive/10 focus-visible:ring-ring/50 rounded-lg border p-5 outline-none focus-visible:ring-[3px] sm:p-6"
 				>
 					<h2
 						id="locked-heading"
-						className="flex items-center gap-2 font-semibold text-destructive text-xl"
+						className="text-destructive flex items-center gap-2 text-xl font-semibold"
 					>
 						<Lock className="size-5 shrink-0" aria-hidden="true" />
 						Ballot locked for your security
@@ -191,9 +191,9 @@ export function BeforeYouVote({
 			) : (
 				<section
 					aria-labelledby="confirm-identity-heading"
-					className="rounded-lg border bg-card p-5 sm:p-6"
+					className="bg-card rounded-lg border p-5 sm:p-6"
 				>
-					<h2 id="confirm-identity-heading" className="font-semibold text-xl">
+					<h2 id="confirm-identity-heading" className="text-xl font-semibold">
 						Confirm it's you
 					</h2>
 					<form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">

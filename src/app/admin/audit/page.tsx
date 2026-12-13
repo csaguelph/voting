@@ -68,7 +68,7 @@ export default function AuditLogsPage() {
 		<div className="container mx-auto space-y-6 p-6">
 			{/* Header */}
 			<div>
-				<h1 className="mb-2 font-bold text-4xl">Audit Logs</h1>
+				<h1 className="mb-2 text-4xl font-bold">Audit Logs</h1>
 				<p className="text-muted-foreground">
 					View and export comprehensive audit trails of all system actions
 				</p>
@@ -83,7 +83,7 @@ export default function AuditLogsPage() {
 					<div className="grid gap-4 md:grid-cols-3">
 						{/* Election Filter */}
 						<div className="space-y-2">
-							<label htmlFor="election-filter" className="font-medium text-sm">
+							<label htmlFor="election-filter" className="text-sm font-medium">
 								Election
 							</label>
 							<Select value={electionFilter} onValueChange={setElectionFilter}>
@@ -103,7 +103,7 @@ export default function AuditLogsPage() {
 
 						{/* Action Type Filter */}
 						<div className="space-y-2">
-							<label htmlFor="action-filter" className="font-medium text-sm">
+							<label htmlFor="action-filter" className="text-sm font-medium">
 								Action Type
 							</label>
 							<Select value={actionFilter} onValueChange={setActionFilter}>
@@ -123,11 +123,11 @@ export default function AuditLogsPage() {
 
 						{/* Search */}
 						<div className="space-y-2">
-							<label htmlFor="search-input" className="font-medium text-sm">
+							<label htmlFor="search-input" className="text-sm font-medium">
 								Search
 							</label>
 							<div className="relative">
-								<Search className="absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
+								<Search className="text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4" />
 								<Input
 									id="search-input"
 									placeholder="Search actions..."
@@ -177,10 +177,10 @@ export default function AuditLogsPage() {
 				<CardContent>
 					{isLoading ? (
 						<div className="flex items-center justify-center py-12">
-							<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+							<Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
 						</div>
 					) : error ? (
-						<div className="py-12 text-center text-destructive">
+						<div className="text-destructive py-12 text-center">
 							<p>Error loading audit logs</p>
 							<p className="text-sm">{error.message}</p>
 						</div>

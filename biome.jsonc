@@ -1,11 +1,11 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.3/schema.json",
 	"vcs": {
 		"enabled": true,
 		"clientKind": "git",
 		"useIgnoreFile": true
 	},
-	"files": { "ignoreUnknown": false, "includes": ["**"] },
+	"files": { "ignoreUnknown": false, "includes": ["**", "!pnpm-lock.yaml"] },
 	"formatter": { "enabled": true },
 	"css": { "parser": { "tailwindDirectives": true } },
 	"assist": { "actions": { "source": { "organizeImports": "on" } } },
@@ -13,15 +13,17 @@
 		"enabled": true,
 		"rules": {
 			"nursery": {
-				"useSortedClasses": {
+				"useTailwindSortedClasses": {
 					"level": "warn",
-					"fix": "safe",
-					"options": {
-						"functions": ["clsx", "cva", "cn"]
-					}
+					"fix": "safe"
 				}
 			},
 			"preset": "recommended"
 		}
+	},
+	"tailwind": {
+		"stylesheet": "./src/styles/globals.css",
+		"mergeFunctions": ["clsx", "cn"],
+		"variantFunctions": ["cva"]
 	}
 }

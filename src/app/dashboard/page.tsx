@@ -56,7 +56,7 @@ export default function DashboardPage() {
 			{/* Header */}
 			<div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
 				<div>
-					<h1 className="mb-2 font-bold text-3xl text-gray-900">
+					<h1 className="mb-2 text-3xl font-bold text-gray-900">
 						Student Dashboard
 					</h1>
 					<p className="text-gray-600">
@@ -67,16 +67,16 @@ export default function DashboardPage() {
 				{/* Quick Stats */}
 				<div className="flex gap-4">
 					<div className="rounded-lg bg-blue-50 p-4 text-center">
-						<div className="font-bold text-2xl text-blue-600">
+						<div className="text-2xl font-bold text-blue-600">
 							{activeElections.length}
 						</div>
-						<div className="text-blue-900 text-xs">Active</div>
+						<div className="text-xs text-blue-900">Active</div>
 					</div>
 					<div className="rounded-lg bg-green-50 p-4 text-center">
-						<div className="font-bold text-2xl text-green-700">
+						<div className="text-2xl font-bold text-green-700">
 							{elections?.filter((e) => e.hasVoted).length ?? 0}
 						</div>
-						<div className="text-green-900 text-xs">Voted</div>
+						<div className="text-xs text-green-900">Voted</div>
 					</div>
 				</div>
 			</div>
@@ -91,26 +91,26 @@ export default function DashboardPage() {
 					<CardContent>
 						<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
 							<div>
-								<p className="mb-1 font-medium text-gray-900 text-sm">Name</p>
-								<p className="text-gray-600 text-sm">
+								<p className="mb-1 text-sm font-medium text-gray-900">Name</p>
+								<p className="text-sm text-gray-600">
 									{studentInfo.firstName} {studentInfo.lastName}
 								</p>
 							</div>
 							<div>
-								<p className="mb-1 font-medium text-gray-900 text-sm">Email</p>
-								<p className="text-gray-600 text-sm">{session.user.email}</p>
+								<p className="mb-1 text-sm font-medium text-gray-900">Email</p>
+								<p className="text-sm text-gray-600">{session.user.email}</p>
 							</div>
 							<div>
-								<p className="mb-1 font-medium text-gray-900 text-sm">
+								<p className="mb-1 text-sm font-medium text-gray-900">
 									College
 								</p>
-								<p className="text-gray-600 text-sm">{studentInfo.college}</p>
+								<p className="text-sm text-gray-600">{studentInfo.college}</p>
 							</div>
 							<div>
-								<p className="mb-1 font-medium text-gray-900 text-sm">
+								<p className="mb-1 text-sm font-medium text-gray-900">
 									Student ID
 								</p>
-								<p className="font-mono text-gray-600 text-sm">
+								<p className="font-mono text-sm text-gray-600">
 									<span aria-hidden="true">•••• </span>
 									<span className="sr-only">Ends in </span>
 									{studentInfo.studentIdEnding}
@@ -125,10 +125,10 @@ export default function DashboardPage() {
 			<div>
 				<div className="mb-4 flex items-center justify-between">
 					<div>
-						<h2 className="font-bold text-2xl text-gray-900">
+						<h2 className="text-2xl font-bold text-gray-900">
 							Active Elections
 						</h2>
-						<p className="text-gray-600 text-sm">
+						<p className="text-sm text-gray-600">
 							Elections you can vote in now
 						</p>
 					</div>
@@ -144,10 +144,10 @@ export default function DashboardPage() {
 					<Card>
 						<CardContent className="py-12 text-center">
 							<Vote className="mx-auto mb-4 h-12 w-12 text-gray-400" />
-							<h3 className="mb-2 font-semibold text-gray-900 text-lg">
+							<h3 className="mb-2 text-lg font-semibold text-gray-900">
 								No Active Elections
 							</h3>
-							<p className="text-gray-600 text-sm">
+							<p className="text-sm text-gray-600">
 								There are no elections currently open for voting.
 							</p>
 						</CardContent>
@@ -210,7 +210,7 @@ export default function DashboardPage() {
 											<Button asChild variant="outline" className="w-full">
 												<Link href={"/verify"}>Verify Your Vote</Link>
 											</Button>
-											<p className="text-center text-gray-500 text-xs">
+											<p className="text-center text-xs text-gray-500">
 												Voted on{" "}
 												{election.votedAt
 													? formatInAppTz(new Date(election.votedAt), {
@@ -245,8 +245,8 @@ export default function DashboardPage() {
 			{/* Past Elections */}
 			<div>
 				<div className="mb-4">
-					<h2 className="font-bold text-2xl text-gray-900">Past Elections</h2>
-					<p className="text-gray-600 text-sm">
+					<h2 className="text-2xl font-bold text-gray-900">Past Elections</h2>
+					<p className="text-sm text-gray-600">
 						Elections that have closed and results
 					</p>
 				</div>
@@ -261,10 +261,10 @@ export default function DashboardPage() {
 					<Card>
 						<CardContent className="py-12 text-center">
 							<Clock className="mx-auto mb-4 h-12 w-12 text-gray-400" />
-							<h3 className="mb-2 font-semibold text-gray-900 text-lg">
+							<h3 className="mb-2 text-lg font-semibold text-gray-900">
 								No Past Elections
 							</h3>
-							<p className="text-gray-600 text-sm">
+							<p className="text-sm text-gray-600">
 								You haven't participated in any elections yet.
 							</p>
 						</CardContent>
