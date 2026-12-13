@@ -97,3 +97,47 @@ describe("admin.importVoters", () => {
 		});
 	});
 });
+
+describe("pausing voting (isActive)", () => {
+	const window = () => ({
+		startTime: new Date(Date.now() + 60_000),
+		endTime: new Date(Date.now() + 120_000),
+	});
+
+	it("is off for new elections, so they open when their window does", async () => {
+		const { caller } = await signedInAs("ADMIN");
+		const election = await caller.admin.createElection({
+			name: "Spring",
+			...window(),
+		});
+		expect(election.isActive).toBe(true);
+
+		// The database default matches, for elections created any other way
+		const raw = await db.election.create({
+			data: { name: "Raw", ...window() },
+		});
+		expect(raw.isActive).toBe(true);
+	});
+
+	it("is audit-logged when an admin pauses and resumes voting", async () => {
+		const election = await createElection();
+		const { caller, user } = await signedInAs("CRO");
+		await caller.admin.updateElection({ id: election.id, isActive: false });
+		await caller.admin.updateElection({ id: election.id, isActive: true });
+
+		const logs = await db.auditLog.findMany({
+			where: { electionId: election.id, action: "ELECTION_UPDATE" },
+			orderBy: { timestamp: "asc" },
+		});
+		expect(logs.map((l) => l.details)).toMatchObject([
+			{
+				performedBy: user.id,
+				changes: { isActive: { from: true, to: false } },
+			},
+			{
+				performedBy: user.id,
+				changes: { isActive: { from: false, to: true } },
+			},
+		]);
+	});
+});

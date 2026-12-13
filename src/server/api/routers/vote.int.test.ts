@@ -6,6 +6,7 @@ import {
 	IDENTITY_LOCKOUT_MS,
 	MAX_IDENTITY_ATTEMPTS,
 } from "@/lib/voting/identity";
+import { VoteErrorCode } from "@/lib/voting/validator";
 import { db } from "@/server/db";
 import { signedInAs } from "@/test/integration/caller";
 import {
@@ -394,6 +395,169 @@ describe("vote.castVotes", () => {
 				"BAD_REQUEST",
 			);
 		});
+	});
+});
+
+describe("a paused election (isActive false)", () => {
+	async function paused() {
+		const ctx = await setup();
+		await db.election.update({
+			where: { id: ctx.election.id },
+			data: { isActive: false },
+		});
+		return ctx;
+	}
+
+	const expectForbidden = async (promise: Promise<unknown>) => {
+		const error = await promise.then(
+			() => null,
+			(e: unknown) => e,
+		);
+		expect(error).toBeInstanceOf(TRPCError);
+		expect((error as TRPCError).code).toBe("FORBIDDEN");
+		expect((error as TRPCError).message).toMatch(/paused/);
+	};
+
+	it("refuses votes, even during the voting window", async () => {
+		const ctx = await paused();
+		const error = await expectRejected(ctx, ctx.fullBallot, "FORBIDDEN");
+		expect(error.message).toMatch(/paused/);
+	});
+
+	it("reports the voter as unable to vote, saying voting is paused", async () => {
+		const ctx = await paused();
+		const result = await ctx.caller.vote.checkEligibility({
+			electionId: ctx.election.id,
+		});
+		expect(result).toMatchObject({
+			eligible: false,
+			errorCode: VoteErrorCode.ELECTION_NOT_ACTIVE,
+		});
+		expect(result).not.toHaveProperty("ballots");
+	});
+
+	it("doesn't hand out ballots", async () => {
+		const ctx = await paused();
+		await expectForbidden(
+			ctx.caller.vote.getBallots({ electionId: ctx.election.id }),
+		);
+	});
+
+	it("doesn't let voters confirm their student ID to open the ballot", async () => {
+		const ctx = await paused();
+		await db.eligibleVoter.update({
+			where: { id: ctx.voter.id },
+			data: { identityConfirmedAt: null },
+		});
+		await expectForbidden(
+			ctx.caller.vote.confirmIdentity({
+				electionId: ctx.election.id,
+				studentId: STUDENT_ID,
+			}),
+		);
+		const voter = await db.eligibleVoter.findUniqueOrThrow({
+			where: { id: ctx.voter.id },
+		});
+		expect(voter.identityConfirmedAt).toBeNull();
+	});
+
+	it("still tells a voter who already voted that they voted", async () => {
+		const ctx = await setup();
+		await ctx.caller.vote.castVotes({
+			electionId: ctx.election.id,
+			votes: ctx.fullBallot,
+		});
+		await db.election.update({
+			where: { id: ctx.election.id },
+			data: { isActive: false },
+		});
+		const result = await ctx.caller.vote.checkEligibility({
+			electionId: ctx.election.id,
+		});
+		expect(result).toMatchObject({
+			eligible: false,
+			errorCode: VoteErrorCode.ALREADY_VOTED,
+			hasVoted: true,
+		});
+	});
+
+	it("accepts votes again once resumed", async () => {
+		const ctx = await paused();
+		const { caller: admin } = await signedInAs("ADMIN");
+		await admin.admin.updateElection({ id: ctx.election.id, isActive: true });
+		const result = await ctx.caller.vote.castVotes({
+			electionId: ctx.election.id,
+			votes: ctx.fullBallot,
+		});
+		expect(result.success).toBe(true);
+	});
+
+	it("refuses a submission that was in progress when voting was paused", async () => {
+		// Pausing takes the election row lock (as admin.updateElection does);
+		// a submission that passed the eligibility check before the pause
+		// waits for it, then must see the election as paused
+		const ctx = await setup();
+		let locked!: () => void;
+		let release!: () => void;
+		const lockTaken = new Promise<void>((r) => {
+			locked = r;
+		});
+		const released = new Promise<void>((r) => {
+			release = r;
+		});
+		const pause = db.$transaction(
+			async (tx) => {
+				await tx.$queryRaw`SELECT 1 FROM elections WHERE id = ${ctx.election.id} FOR UPDATE`;
+				locked();
+				await released;
+				await tx.election.update({
+					where: { id: ctx.election.id },
+					data: { isActive: false },
+				});
+			},
+			{ timeout: 20_000 },
+		);
+		await lockTaken;
+
+		const submission = ctx.caller.vote
+			.castVotes({ electionId: ctx.election.id, votes: ctx.fullBallot })
+			.then(
+				() => null,
+				(e: unknown) => e,
+			);
+
+		// Wait until the submission is blocked on the election row, so it
+		// passed the eligibility check before the pause. Release the lock
+		// whatever happens, or the pause transaction would hang.
+		let reachedLock = false;
+		try {
+			for (let i = 0; i < 200 && !reachedLock; i++) {
+				const [row] = await db.$queryRaw<{ waiting: number }[]>`
+					SELECT count(*)::int AS waiting FROM pg_stat_activity
+					WHERE datname = current_database()
+						AND wait_event_type = 'Lock'
+						AND query LIKE '%FROM elections WHERE id = % FOR SHARE%'`;
+				reachedLock = (row?.waiting ?? 0) > 0;
+				if (!reachedLock) await new Promise((r) => setTimeout(r, 25));
+			}
+		} finally {
+			release();
+			await pause;
+		}
+		expect(
+			reachedLock,
+			"the submission should have been waiting on the election row lock",
+		).toBe(true);
+
+		const error = await submission;
+		expect(error).toBeInstanceOf(TRPCError);
+		expect((error as TRPCError).code).toBe("FORBIDDEN");
+		expect((error as TRPCError).message).toMatch(/paused/);
+		expect(await db.vote.count()).toBe(0);
+		const voter = await db.eligibleVoter.findUniqueOrThrow({
+			where: { id: ctx.voter.id },
+		});
+		expect(voter.hasVoted).toBe(false);
 	});
 });
 

@@ -86,7 +86,6 @@ export function ElectionForm({
 			description: description || undefined,
 			startTime: startDateTime,
 			endTime: endDateTime,
-			...(mode === "create" && { isActive: false }),
 		});
 
 		setHasChanges(false);

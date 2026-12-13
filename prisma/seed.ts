@@ -69,7 +69,6 @@ async function main() {
 				"Annual election for CSA Executive and College Director positions",
 			startTime: futureDate,
 			endTime: endDate,
-			isActive: false,
 		},
 	});
 

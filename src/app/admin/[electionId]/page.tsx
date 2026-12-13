@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { ExtendDeadlineDialog } from "@/components/admin/extend-deadline-dialog";
 import { MonitoringDashboard } from "@/components/admin/monitoring-dashboard";
+import { VotingPauseToggle } from "@/components/admin/voting-pause-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,13 +66,13 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 							{election.description || "No description provided"}
 						</p>
 					</div>
-					<div className="flex gap-2">
-						{election.isActive && (
-							<Badge variant="default" className="h-fit">
-								Active
+					<div className="flex flex-wrap items-start justify-end gap-2">
+						{!election.isActive && (
+							<Badge variant="destructive" className="h-fit">
+								Voting Paused
 							</Badge>
 						)}
-						{isLive && (
+						{isLive && election.isActive && (
 							<Badge variant="default" className="h-fit bg-green-700">
 								Live
 							</Badge>
@@ -80,6 +81,12 @@ export default async function ElectionManagementPage({ params }: PageProps) {
 							<Badge variant="secondary" className="h-fit">
 								Ended
 							</Badge>
+						)}
+						{!hasEnded && (
+							<VotingPauseToggle
+								electionId={electionId}
+								isActive={election.isActive}
+							/>
 						)}
 					</div>
 				</div>

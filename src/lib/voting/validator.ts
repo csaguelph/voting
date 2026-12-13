@@ -75,9 +75,22 @@ export async function checkVoterEligibility(
 		};
 	}
 
+	const election = voter.election;
+
+	// Admins can pause voting (e.g. if a problem is found mid-vote)
+	if (!election.isActive) {
+		return {
+			eligible: false,
+			voter,
+			error: new VoteValidationError(
+				"Voting in this election is paused. Please check back later.",
+				VoteErrorCode.ELECTION_NOT_ACTIVE,
+			),
+		};
+	}
+
 	// Check election time window
 	const now = new Date();
-	const election = voter.election;
 
 	if (now < election.startTime) {
 		return {

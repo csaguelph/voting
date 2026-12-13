@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { formatInAppTz } from "@/lib/datetime";
+import { VoteErrorCode } from "@/lib/voting/validator";
 import { auth } from "@/server/auth";
 import { api } from "@/trpc/server";
 import { BeforeYouVote } from "./before-you-vote";
@@ -27,7 +28,9 @@ export default async function VotePage({
 				<div className="container mx-auto max-w-2xl py-12">
 					<div className="border-destructive/50 bg-destructive/10 rounded-lg border p-6">
 						<h2 className="text-destructive text-xl font-semibold">
-							Not Eligible to Vote
+							{eligibility.errorCode === VoteErrorCode.ELECTION_NOT_ACTIVE
+								? "Voting Paused"
+								: "Not Eligible to Vote"}
 						</h2>
 						<p className="text-muted-foreground mt-2">
 							{eligibility.reason ||
