@@ -173,10 +173,7 @@ const procedures: Record<string, Entry> = {
 
 	"verify.verifyHash": ["public", (s) => ({ voteHash: s.voteHash })],
 	"verify.verifyBatch": ["public", (s) => ({ voteHashes: [s.voteHash] })],
-	"verify.verifyVoteIntegrity": [
-		"public",
-		(s) => ({ voteHash: s.voteHash, voterId: "1234567" }),
-	],
+	"verify.verifyVoteIntegrity": ["signedIn", (s) => ({ voteHash: s.voteHash })],
 	"verify.getElectionStats": ["public", (s) => ({ electionId: s.electionId })],
 
 	"settings.getGlobal": ["admin", () => undefined],
