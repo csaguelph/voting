@@ -217,12 +217,7 @@ export function RankedChoiceBallot({
 						</div>
 					</CardContent>
 				</Card>
-				<Button
-					variant="outline"
-					onClick={onCancelAbstain}
-					className="w-full"
-					aria-label="Cancel abstention and rank candidates"
-				>
+				<Button variant="outline" onClick={onCancelAbstain} className="w-full">
 					Rank Candidates Instead
 				</Button>
 			</div>
@@ -423,7 +418,7 @@ export function RankedChoiceBallot({
 												size="sm"
 												onClick={() => addCandidate(candidate.id)}
 												className="shrink-0"
-												aria-label={`Add ${candidate.name} to your rankings`}
+												aria-label={`Rank ${candidate.name}`}
 											>
 												<Plus className="mr-1 h-4 w-4" />
 												Rank

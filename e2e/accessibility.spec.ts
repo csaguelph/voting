@@ -125,9 +125,7 @@ test.describe("accessibility (WCAG 2.2 A/AA)", () => {
 			await confirmStudentId(page, "1234567");
 			await page.waitForLoadState("networkidle");
 			await expectNoAxeViolations(page);
-			await page
-				.getByRole("button", { name: "Add Alice to your rankings" })
-				.click();
+			await page.getByRole("button", { name: "Rank Alice" }).click();
 			await expectNoAxeViolations(page);
 		});
 		await test.step("referendum", async () => {
@@ -139,13 +137,13 @@ test.describe("accessibility (WCAG 2.2 A/AA)", () => {
 		});
 		await test.step("review and confirm", async () => {
 			await page
-				.getByRole("button", { name: "Review all votes before submission" })
+				.getByRole("button", { name: "Review votes before submission" })
 				.click();
 			await expect(
 				page.getByRole("heading", { name: "Review Your Votes" }),
 			).toBeVisible();
 			await expectNoAxeViolations(page);
-			await page.getByRole("button", { name: "Submit all votes" }).click();
+			await page.getByRole("button", { name: "Submit Votes" }).click();
 			await expect(page.getByRole("dialog")).toBeVisible();
 			await expectNoAxeViolations(page);
 			// With the report fields open and a validation error showing

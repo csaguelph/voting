@@ -53,17 +53,15 @@ test("closing out an election, from the last vote to public results", async ({
 		identityConfirmed: true,
 	});
 	await student.goto(`/vote/${election.id}`);
-	await student
-		.getByRole("button", { name: "Add Alice to your rankings" })
-		.click();
+	await student.getByRole("button", { name: "Rank Alice" }).click();
 	await student.getByRole("button", { name: "Go to next ballot" }).click();
 	await student
 		.getByRole("radio", { name: "Vote YES on this referendum" })
 		.check();
 	await student
-		.getByRole("button", { name: "Review all votes before submission" })
+		.getByRole("button", { name: "Review votes before submission" })
 		.click();
-	await student.getByRole("button", { name: "Submit all votes" }).click();
+	await student.getByRole("button", { name: "Submit Votes" }).click();
 	await student.getByRole("button", { name: "Confirm & Submit" }).click();
 	await expect(
 		student.getByRole("heading", { name: "Vote Submitted Successfully!" }),

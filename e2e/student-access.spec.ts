@@ -83,11 +83,9 @@ test.describe("who can vote", () => {
 		});
 
 		await page.goto(`/vote/${election.id}`);
+		await page.getByRole("button", { name: "Rank Alice" }).click();
 		await page
-			.getByRole("button", { name: "Add Alice to your rankings" })
-			.click();
-		await page
-			.getByRole("button", { name: "Review all votes before submission" })
+			.getByRole("button", { name: "Review votes before submission" })
 			.click();
 		await expect(
 			page.getByRole("heading", { name: "Review Your Votes" }),
@@ -98,7 +96,7 @@ test.describe("who can vote", () => {
 			where: { id: election.id },
 			data: { endTime: new Date(Date.now() - 1000) },
 		});
-		await page.getByRole("button", { name: "Submit all votes" }).click();
+		await page.getByRole("button", { name: "Submit Votes" }).click();
 		await page
 			.getByRole("dialog", { name: "Confirm Vote Submission" })
 			.getByRole("button", { name: "Confirm & Submit" })

@@ -112,9 +112,7 @@ test("an admin sets up an election that students can vote in", async ({
 		// The student ID from the imported list opens the ballot
 		await confirmStudentId(studentPage, "1234567");
 		await expect(studentPage.getByText("Welcome, Vera Voter")).toBeVisible();
-		await studentPage
-			.getByRole("button", { name: "Add Bob to your rankings" })
-			.click();
+		await studentPage.getByRole("button", { name: "Rank Bob" }).click();
 		await studentPage
 			.getByRole("button", { name: "Go to next ballot" })
 			.click();
@@ -122,9 +120,9 @@ test("an admin sets up an election that students can vote in", async ({
 			.getByRole("radio", { name: "Vote NO on this referendum" })
 			.check();
 		await studentPage
-			.getByRole("button", { name: "Review all votes before submission" })
+			.getByRole("button", { name: "Review votes before submission" })
 			.click();
-		await studentPage.getByRole("button", { name: "Submit all votes" }).click();
+		await studentPage.getByRole("button", { name: "Submit Votes" }).click();
 		await studentPage.getByRole("button", { name: "Confirm & Submit" }).click();
 		await expect(
 			studentPage.getByRole("heading", {

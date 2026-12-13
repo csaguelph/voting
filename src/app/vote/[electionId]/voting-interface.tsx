@@ -162,7 +162,7 @@ function VotingInterfaceContent({
 					<Button
 						onClick={handleReview}
 						size="lg"
-						aria-label="Review all votes before submission"
+						aria-label="Review votes before submission"
 					>
 						Review Votes
 					</Button>

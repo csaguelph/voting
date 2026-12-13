@@ -327,11 +327,6 @@ export function ReviewPage({
 					onClick={handleSubmit}
 					size="lg"
 					disabled={selections.length === 0 || castVotesMutation.isPending}
-					aria-label={
-						castVotesMutation.isPending
-							? "Submitting your votes..."
-							: "Submit all votes"
-					}
 				>
 					{castVotesMutation.isPending ? (
 						<>
