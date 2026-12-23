@@ -78,7 +78,7 @@
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.0",
 		"@biomejs/biome": "2.6.3",
-		"@playwright/test": "^1.65.1",
+		"@playwright/test": "^1.66.1",
 		"@tailwindcss/postcss": "^4.3.5",
 		"@types/node": "^24.19.2",
 		"@types/papaparse": "^5.5.2",
@@ -91,9 +91,9 @@
 		"postcss": "^8.5.32",
 		"prisma": "^6.19.3",
 		"tailwindcss": "^4.3.5",
-		"tsx": "^4.23.15",
-		"typescript": "^7.0.2",
-		"vite": "^8.3.8",
+		"tsx": "^4.23.16",
+		"typescript": "^7.1.2",
+		"vite": "^8.4.4",
 		"vitest": "^5.1.1"
 	},
 	"ct3aMetadata": {
