@@ -82,7 +82,7 @@
 		"@tailwindcss/postcss": "^4.3.5",
 		"@types/node": "^24.19.2",
 		"@types/papaparse": "^5.5.2",
-		"@types/react": "^19.3.3",
+		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"@vitest/coverage-v8": "^5.1.1",
 		"fast-check": "^4.11.0",
