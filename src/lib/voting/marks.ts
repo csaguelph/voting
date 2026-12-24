@@ -11,7 +11,8 @@ export const markSchema = z.discriminatedUnion("type", [
 
 export type Mark = z.infer<typeof markSchema>;
 
-/** Every answer so far, by ballot ID. Ballots left blank have no entry. */
+/** Every answer so far, by ballot ID. Ballots left blank have no
+ * entry, and are recorded as abstaining on submission. */
 export type Marks = Readonly<Record<string, Mark>>;
 
 const marksSchema = z.record(z.string(), markSchema);

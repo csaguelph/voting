@@ -173,13 +173,32 @@ describe("vote.castVotes", () => {
 			expect(details).not.toMatch(/"(YES|NO|RANKED)"/);
 		});
 
-		it("a partial ballot (skipped ballots are simply not voted on)", async () => {
+		it.each<[string, (ctx: Setup) => CastInput["votes"]]>([
+			["partial", (ctx) => [{ ballotId: ctx.ref.id, voteData: YES }]],
+			["blank", () => []],
+		])("a %s ballot, abstaining on what was left out", async (_label, pick) => {
 			const ctx = await setup();
-			await ctx.caller.vote.castVotes({
+			const answered = pick(ctx);
+			const result = await ctx.caller.vote.castVotes({
 				electionId: ctx.election.id,
-				votes: [{ ballotId: ctx.ref.id, voteData: YES }],
+				votes: answered,
 			});
-			expect(await db.vote.count()).toBe(1);
+
+			// Only the voter's own ballots, never another college's
+			const expected = Object.fromEntries(
+				[ctx.exec, ctx.solo, ctx.coe, ctx.ref].map((b) => [
+					b.id,
+					answered.find((v) => v.ballotId === b.id)?.voteData ?? ABSTAIN,
+				]),
+			);
+			const recorded = await db.vote.findMany();
+			expect(
+				Object.fromEntries(recorded.map((v) => [v.ballotId, v.voteData])),
+			).toEqual(expected);
+			// The receipt covers the abstentions too
+			expect(result.votes.map((v) => v.voteHash).sort()).toEqual(
+				recorded.map((v) => v.voteHash).sort(),
+			);
 		});
 
 		it("an abstention on any ballot type", async () => {
@@ -206,7 +225,7 @@ describe("vote.castVotes", () => {
 					},
 				],
 			});
-			expect(await db.vote.count()).toBe(1);
+			expect(await db.vote.count({ where: { ballotId: ctx.exec.id } })).toBe(1);
 		});
 	});
 
@@ -345,8 +364,9 @@ describe("vote.castVotes", () => {
 			);
 		});
 
-		it("is empty", async () => {
+		it("has no questions", async () => {
 			const ctx = await setup();
+			await db.ballot.deleteMany();
 			await expectRejected(ctx, [], "BAD_REQUEST");
 		});
 	});

@@ -4,7 +4,6 @@ import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
-
 import { Page } from "@/components/layouts/page";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +23,7 @@ import {
 } from "@/components/voting/report-fields";
 import { useMarks } from "@/hooks/use-marks";
 import { setSessionItem } from "@/hooks/use-session-item";
+import { plural } from "@/lib/format";
 import { type ReportInput, reportError } from "@/lib/reports";
 import type { Mark } from "@/lib/voting/marks";
 import { type Receipt, receiptKey } from "@/lib/voting/receipt";
@@ -113,14 +113,14 @@ export function ReviewForm({
 						<Alert
 							variant="warning"
 							title={
-								blank === 1
-									? "1 question is blank"
-									: `${blank} questions are blank`
+								votes.length === 0
+									? "Your whole ballot is blank"
+									: `You left ${plural(blank, "question")} blank`
 							}
 						>
 							<p>
-								Blank questions are skipped. To be counted toward quorum without
-								choosing, abstain instead.
+								If you submit now, we'll record that you abstained on{" "}
+								{blank === 1 ? "it" : "them"}.
 							</p>
 						</Alert>
 					)}
@@ -194,7 +194,7 @@ export function ReviewForm({
 								type="submit"
 								size="lg"
 								className="w-full"
-								disabled={votes.length === 0 || submitting}
+								disabled={submitting}
 							>
 								{submitting ? "Submitting…" : "Submit my ballot"}
 							</Button>

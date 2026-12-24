@@ -35,6 +35,10 @@ test.describe("a student voting", () => {
 			question: "Do you support the transit fee?",
 			order: 2,
 		});
+		const skipped = await createBallot(election.id, {
+			type: "REFERENDUM",
+			title: "Gym fee",
+		});
 		// Another college's director ballot is never shown to this voter
 		await createBallot(election.id, {
 			type: "DIRECTOR",
@@ -77,7 +81,7 @@ test.describe("a student voting", () => {
 		).toBeVisible();
 		await confirmStudentId(page, "123 4567");
 		await expect(page.getByText(/^Voting as Sam Student/)).toBeVisible();
-		await expect(page.getByText("0 of 3 answered")).toBeVisible();
+		await expect(page.getByText("0 of 4 answered")).toBeVisible();
 		await expect(page.getByText("CBS Director")).toHaveCount(0);
 		await expectNoHorizontalScroll(page);
 
@@ -110,13 +114,13 @@ test.describe("a student voting", () => {
 			.getByRole("button", { name: "Abstain from this question" })
 			.click();
 
-		// Referendum: yes
+		// Referendum: yes. The other one, "Gym fee", is left blank.
 		const fee = question(page, "Transit fee");
 		await expect(
 			fee.getByText("Do you support the transit fee?"),
 		).toBeVisible();
 		await fee.getByRole("button", { name: /^Yes/ }).click();
-		await expect(page.getByText("3 of 3 answered")).toBeVisible();
+		await expect(page.getByText("3 of 4 answered")).toBeVisible();
 
 		await reviewBallot(page);
 		await expect(
@@ -125,11 +129,12 @@ test.describe("a student voting", () => {
 		await expect(
 			page.getByRole("region", { name: "COE Director" }),
 		).toContainText("Abstain");
+		await expect(page.getByText("You left 1 question blank")).toBeVisible();
 		await expectNoHorizontalScroll(page);
 
 		// Going back to change an answer keeps every mark
 		await page.getByRole("link", { name: "Change President" }).click();
-		await expect(page.getByText("3 of 3 answered")).toBeVisible();
+		await expect(page.getByText("3 of 4 answered")).toBeVisible();
 		await reviewBallot(page);
 
 		await submitBallot(page);
@@ -145,13 +150,14 @@ test.describe("a student voting", () => {
 		const byName = Object.fromEntries(
 			president.candidates.map((c) => [c.name, c.id]),
 		);
-		expect(votes).toHaveLength(3);
+		expect(votes).toHaveLength(4);
 		expect(voteFor(president.id)).toEqual({
 			type: "RANKED",
 			rankings: [byName.Carol, byName.Bob, byName.Alice],
 		});
 		expect(voteFor(director.id)).toEqual({ type: "ABSTAIN" });
 		expect(voteFor(referendum.id)).toEqual({ type: "YES" });
+		expect(voteFor(skipped.id)).toEqual({ type: "ABSTAIN" });
 		const voter = await db.eligibleVoter.findFirstOrThrow({
 			where: { electionId: election.id, email: student.email ?? "" },
 		});

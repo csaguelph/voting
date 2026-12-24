@@ -128,6 +128,8 @@ export type CastVoteData =
 	| { type: "ABSTAIN" }
 	| { type: "RANKED"; rankings: string[] };
 
+type BallotSelection = { ballotId: string; voteData: CastVoteData };
+
 /**
  * Check that a submission only votes on ballots this voter may vote on, at
  * most once each, with a vote of the right kind for each ballot:
@@ -136,21 +138,22 @@ export type CastVoteData =
  * - multi-candidate ballots accept a ranking of that ballot's candidates,
  *   with no repeats (withdrawn candidates may be ranked; counting skips them)
  *
- * Skipping ballots is allowed. Returns the first problem found, or null.
+ * A ballot left blank counts as abstaining. Returns a vote for every ballot the
+ * voter may vote on, in ballot order, or the first problem found.
  */
-export async function validateBallotSelections(
+export async function completeBallotSelections(
 	db: PrismaClient,
 	electionId: string,
 	voterCollege: string,
-	votes: Array<{ ballotId: string; voteData: CastVoteData }>,
-): Promise<VoteValidationError | null> {
+	votes: BallotSelection[],
+): Promise<BallotSelection[] | VoteValidationError> {
 	const eligibleBallots = await getEligibleBallots(
 		db,
 		electionId,
 		voterCollege,
 	);
 	const ballotsById = new Map(eligibleBallots.map((b) => [b.id, b]));
-	const seen = new Set<string>();
+	const selections = new Map<string, CastVoteData>();
 
 	for (const { ballotId, voteData } of votes) {
 		const ballot = ballotsById.get(ballotId);
@@ -160,13 +163,13 @@ export async function validateBallotSelections(
 				VoteErrorCode.BALLOT_NOT_FOUND,
 			);
 		}
-		if (seen.has(ballotId)) {
+		if (selections.has(ballotId)) {
 			return new VoteValidationError(
 				`"${ballot.title}" was voted on more than once`,
 				VoteErrorCode.DUPLICATE_BALLOT,
 			);
 		}
-		seen.add(ballotId);
+		selections.set(ballotId, voteData);
 
 		if (voteData.type === "ABSTAIN") continue;
 
@@ -210,7 +213,10 @@ export async function validateBallotSelections(
 		}
 	}
 
-	return null;
+	return eligibleBallots.map(({ id }) => ({
+		ballotId: id,
+		voteData: selections.get(id) ?? { type: "ABSTAIN" },
+	}));
 }
 
 /** The order of questions on the ballot: executive, director, referendum */
