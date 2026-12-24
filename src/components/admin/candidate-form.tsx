@@ -1,10 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { WordCount } from "@/components/admin/word-count";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -13,6 +15,7 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
+	DialogTrigger,
 } from "@/components/ui/dialog";
 import {
 	Form,
@@ -25,6 +28,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { STATEMENT_WORD_LIMIT } from "@/lib/voting/statement";
 import { api } from "@/trpc/react";
 
 const candidateFormSchema = z.object({
@@ -37,45 +41,44 @@ type CandidateFormValues = z.infer<typeof candidateFormSchema>;
 interface CandidateFormProps {
 	electionId: string;
 	ballotId: string;
-	candidate?: {
-		id: string;
-		name: string;
-		statement?: string | null;
-	};
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
-	onSuccess?: () => void;
+	/** The candidate to edit. Without one, the form adds a candidate. */
+	candidate?: { id: string; name: string; statement: string | null };
 }
 
+/** Add or edit a candidate, in a dialog opened by `trigger` */
 export function CandidateForm({
+	trigger,
+	...props
+}: CandidateFormProps & { trigger: ReactNode }) {
+	const [open, setOpen] = useState(false);
+	return (
+		<Dialog open={open} onOpenChange={setOpen}>
+			<DialogTrigger asChild>{trigger}</DialogTrigger>
+			<DialogContent className="sm:max-w-2xl">
+				<CandidateFields {...props} onDone={() => setOpen(false)} />
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+function CandidateFields({
 	electionId,
 	ballotId,
 	candidate,
-	open,
-	onOpenChange,
-	onSuccess,
-}: CandidateFormProps) {
-	const [isSubmitting, setIsSubmitting] = useState(false);
+	onDone,
+}: CandidateFormProps & { onDone: () => void }) {
 	const utils = api.useUtils();
-
-	const addCandidate = api.ballot.addCandidate.useMutation({
-		onSuccess: async () => {
-			await utils.ballot.getByElection.invalidate({ electionId });
-			await utils.ballot.getById.invalidate({ id: ballotId });
-			onOpenChange(false);
-			form.reset();
-			onSuccess?.();
-		},
-	});
-
-	const updateCandidate = api.ballot.updateCandidate.useMutation({
-		onSuccess: async () => {
-			await utils.ballot.getByElection.invalidate({ electionId });
-			await utils.ballot.getById.invalidate({ id: ballotId });
-			onOpenChange(false);
-			onSuccess?.();
-		},
-	});
+	const onSuccess = async () => {
+		await Promise.all([
+			utils.ballot.getByElection.invalidate({ electionId }),
+			utils.ballot.getById.invalidate({ id: ballotId }),
+		]);
+		onDone();
+	};
+	const add = api.ballot.addCandidate.useMutation({ onSuccess });
+	const update = api.ballot.updateCandidate.useMutation({ onSuccess });
+	const isPending = add.isPending || update.isPending;
+	const error = add.error ?? update.error;
 
 	const form = useForm<CandidateFormValues>({
 		resolver: zodResolver(candidateFormSchema),
@@ -84,106 +87,72 @@ export function CandidateForm({
 			statement: candidate?.statement ?? "",
 		},
 	});
+	const statement = form.watch("statement") ?? "";
 
-	const onSubmit = async (data: CandidateFormValues) => {
-		setIsSubmitting(true);
-		try {
-			if (candidate) {
-				// Update existing candidate
-				await updateCandidate.mutateAsync({
-					id: candidate.id,
-					name: data.name,
-					statement: data.statement,
-				});
-			} else {
-				// Add new candidate
-				await addCandidate.mutateAsync({
-					ballotId,
-					name: data.name,
-					statement: data.statement,
-				});
-			}
-		} finally {
-			setIsSubmitting(false);
-		}
-	};
+	const onSubmit = (data: CandidateFormValues) =>
+		candidate
+			? update.mutate({ id: candidate.id, ...data })
+			: add.mutate({ ballotId, ...data });
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-[600px]">
+		<Form {...form}>
+			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
 				<DialogHeader>
 					<DialogTitle>
-						{candidate ? "Edit Candidate" : "Add Candidate"}
+						{candidate ? `Edit ${candidate.name}` : "Add candidate"}
 					</DialogTitle>
 					<DialogDescription>
-						{candidate
-							? "Update the candidate's information below."
-							: "Add a new candidate to this ballot."}
+						Voters see the start of the statement and can open the rest.
 					</DialogDescription>
 				</DialogHeader>
-
-				<Form {...form}>
-					<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-						<FormField
-							control={form.control}
-							name="name"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Candidate Name</FormLabel>
-									<FormControl>
-										<Input placeholder="e.g., John Doe" {...field} />
-									</FormControl>
-									<FormDescription>
-										The full name of the candidate
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						<FormField
-							control={form.control}
-							name="statement"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Candidate Statement (Optional)</FormLabel>
-									<FormControl>
-										<Textarea
-											placeholder="Enter candidate's statement or platform..."
-											className="min-h-[120px]"
-											{...field}
-										/>
-									</FormControl>
-									<FormDescription>
-										A brief statement about the candidate's goals and platform
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						<DialogFooter>
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => onOpenChange(false)}
-								disabled={isSubmitting}
-							>
-								Cancel
-							</Button>
-							<Button type="submit" disabled={isSubmitting}>
-								{isSubmitting
-									? candidate
-										? "Updating..."
-										: "Adding..."
-									: candidate
-										? "Update Candidate"
-										: "Add Candidate"}
-							</Button>
-						</DialogFooter>
-					</form>
-				</Form>
-			</DialogContent>
-		</Dialog>
+				<FormField
+					control={form.control}
+					name="name"
+					render={({ field }) => (
+						<FormItem>
+							<FormLabel>Candidate name</FormLabel>
+							<FormControl>
+								<Input {...field} />
+							</FormControl>
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+				<FormField
+					control={form.control}
+					name="statement"
+					render={({ field }) => (
+						<FormItem>
+							<FormLabel>Candidate statement (optional)</FormLabel>
+							<FormControl>
+								<Textarea className="min-h-48" {...field} />
+							</FormControl>
+							<FormDescription>
+								Up to {STATEMENT_WORD_LIMIT} words. You can save a longer one.
+							</FormDescription>
+							<WordCount text={statement} />
+						</FormItem>
+					)}
+				/>
+				{error && (
+					<Alert variant="destructive" role="alert">
+						<p>{error.message}</p>
+					</Alert>
+				)}
+				<DialogFooter>
+					<Button
+						type="button"
+						variant="outline"
+						onClick={onDone}
+						disabled={isPending}
+					>
+						Cancel
+					</Button>
+					<Button type="submit" disabled={isPending}>
+						{isPending ? "Saving…" : candidate ? "Save" : "Add candidate"}
+					</Button>
+				</DialogFooter>
+			</form>
+		</Form>
 	);
 }

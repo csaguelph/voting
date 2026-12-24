@@ -4,6 +4,8 @@
  * Use these helpers so display and input are consistent regardless of server/browser TZ.
  */
 
+import { plural } from "@/lib/format";
+
 export const APP_TIMEZONE = "America/Toronto" as const;
 
 const TZ_OPTS: Intl.DateTimeFormatOptions = {
@@ -55,6 +57,29 @@ export function formatTimeInAppTz(date: Date): string {
 		minute: "2-digit",
 		hour12: false,
 	});
+}
+
+/**
+ * Format a Date as people say it, in the app timezone, e.g. "Friday, March 12
+ * at 5:00 p.m.". Use in sentences and headings. It ends in its own full stop,
+ * so don't add another.
+ */
+export function formatSpokenInAppTz(date: Date): string {
+	const day = new Date(date).toLocaleDateString("en-CA", {
+		timeZone: APP_TIMEZONE,
+		weekday: "long",
+		month: "long",
+		day: "numeric",
+	});
+	const time = new Date(date).toLocaleTimeString("en-CA", {
+		timeZone: APP_TIMEZONE,
+		hour: "numeric",
+		minute: "2-digit",
+		hour12: true,
+	});
+	// Some browsers put a narrow space before "p.m.", which would not match
+	// what the server rendered
+	return `${day} at ${time}`.replace(/\s/gu, " ");
 }
 
 /**
@@ -151,4 +176,21 @@ export function parseDateTimeLocalInAppTz(value: string): Date {
 		return new Date(value);
 	}
 	return parseLocalDateTimeInAppTz(dateStr, timeStr.slice(0, 5));
+}
+
+/** Time left in its two largest units, e.g. "1 day 3 hours" or "12 minutes" */
+export function formatTimeLeft(ms: number): string {
+	const minutes = Math.max(0, Math.floor(ms / 60000));
+	const units = [
+		[Math.floor(minutes / 1440), "day"],
+		[Math.floor(minutes / 60) % 24, "hour"],
+		[minutes % 60, "minute"],
+	] as const;
+	const first = units.findIndex(([count]) => count > 0);
+	if (first === -1) return "Less than a minute";
+	return units
+		.slice(first, first + 2)
+		.filter(([count]) => count > 0)
+		.map(([count, unit]) => plural(count, unit))
+		.join(" ");
 }

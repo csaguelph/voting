@@ -220,7 +220,6 @@ export function getPreviewRows(data: CSVRow[], count = 10): CSVRow[] {
 export interface CSVStats {
 	totalRows: number;
 	colleges: Record<string, number>;
-	estimatedSizeKB: number;
 }
 
 export function getCSVStats(data: CSVRow[]): CSVStats {
@@ -233,31 +232,8 @@ export function getCSVStats(data: CSVRow[]): CSVStats {
 		}
 	}
 
-	// Rough estimate: each row ~150 bytes (average)
-	const estimatedSizeKB = (data.length * 150) / 1024;
-
 	return {
 		totalRows: data.length,
 		colleges,
-		estimatedSizeKB: Math.round(estimatedSizeKB),
 	};
-}
-
-/**
- * Format CSV stats for display
- */
-export function formatCSVStats(stats: CSVStats): string {
-	const lines = [
-		`Total Rows: ${stats.totalRows.toLocaleString()}`,
-		`Estimated Size: ${stats.estimatedSizeKB} KB`,
-		"",
-		"Distribution by College:",
-	];
-
-	for (const [college, count] of Object.entries(stats.colleges)) {
-		const percentage = ((count / stats.totalRows) * 100).toFixed(1);
-		lines.push(`  ${college}: ${count} (${percentage}%)`);
-	}
-
-	return lines.join("\n");
 }

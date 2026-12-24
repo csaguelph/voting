@@ -5,8 +5,10 @@ import {
 	formatDateInAppTz,
 	formatDateTimeLocalForInput,
 	formatInAppTz,
+	formatSpokenInAppTz,
 	formatTimeForInput,
 	formatTimeInAppTz,
+	formatTimeLeft,
 	parseDateTimeLocalInAppTz,
 	parseLocalDateTimeInAppTz,
 } from "./datetime";
@@ -135,5 +137,27 @@ describe("parseDateTimeLocalInAppTz", () => {
 			}),
 			{ numRuns: 2_000 },
 		);
+	});
+});
+
+describe("formatSpokenInAppTz", () => {
+	it("reads as a sentence in Toronto time, with ordinary spaces", () => {
+		expect(formatSpokenInAppTz(new Date("2027-03-12T22:00:00Z"))).toBe(
+			"Friday, March 12 at 5:00 p.m.",
+		);
+	});
+});
+
+describe("formatTimeLeft", () => {
+	const minute = 60_000;
+	it.each([
+		[(24 * 60 + 2 * 60 + 5) * minute, "1 day 2 hours"],
+		[(24 * 60 + 5) * minute, "1 day"],
+		[61 * minute, "1 hour 1 minute"],
+		[12 * minute, "12 minutes"],
+		[30_000, "Less than a minute"],
+		[-minute, "Less than a minute"],
+	])("%i ms is %s", (ms, expected) => {
+		expect(formatTimeLeft(ms)).toBe(expected);
 	});
 });

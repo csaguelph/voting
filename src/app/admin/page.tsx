@@ -1,209 +1,96 @@
 "use client";
 
-import { Calendar, Plus, Settings, Trash2, Users, Vote } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { useEffect, useState } from "react";
 
-import { ElectionForm } from "@/components/admin/election-form";
-import { Badge } from "@/components/ui/badge";
+import { CreateElectionDialog } from "@/components/admin/election-form";
+import { ElectionStatusBadge } from "@/components/election-status-badge";
+import { Page } from "@/components/layouts/page";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
-	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Empty, Loading } from "@/components/ui/message";
 import { formatDateInAppTz } from "@/lib/datetime";
+import { formatCount, plural } from "@/lib/format";
 import { api } from "@/trpc/react";
 
-export default function AdminDashboardPage() {
-	const router = useRouter();
-	const { data: session, status } = useSession();
-	const [isCreateOpen, setIsCreateOpen] = useState(false);
-
-	// Check authentication
-	useEffect(() => {
-		if (status === "unauthenticated") {
-			router.push("/auth/signin");
-		} else if (
-			status === "authenticated" &&
-			session.user.role !== "ADMIN" &&
-			session.user.role !== "CRO"
-		) {
-			router.push("/dashboard");
-		}
-	}, [status, session, router]);
-
+/** Every election, with the way in to manage each one */
+export default function ElectionsPage() {
 	const utils = api.useUtils();
-	const { data: elections, isLoading } = api.admin.getAllElections.useQuery(
-		undefined,
-		{
-			enabled: status === "authenticated",
-		},
-	);
-
-	const createMutation = api.admin.createElection.useMutation({
-		onSuccess: () => {
-			void utils.admin.getAllElections.invalidate();
-			setIsCreateOpen(false);
-		},
+	const { data: elections, error } = api.admin.getAllElections.useQuery();
+	const deleteElection = api.admin.deleteElection.useMutation({
+		onSuccess: () => utils.admin.getAllElections.invalidate(),
 	});
-
-	const deleteMutation = api.admin.deleteElection.useMutation({
-		onSuccess: () => {
-			void utils.admin.getAllElections.invalidate();
-		},
-	});
-
-	const handleCreate = (data: {
-		name: string;
-		description?: string;
-		startTime: Date;
-		endTime: Date;
-		isActive?: boolean;
-	}) => {
-		createMutation.mutate(data);
-	};
-
-	const handleDelete = (id: string, electionName: string, votes: number) => {
-		const message = [
-			`Delete "${electionName}"?`,
-			"It will disappear from the dashboard and voting in it will stop. It can't be edited afterwards.",
-			`Its ${votes} vote(s), voters list, ballots and audit log are kept for the record.`,
-		].join("\n\n");
-		if (confirm(message)) {
-			deleteMutation.mutate({ id });
-		}
-	};
-
-	// Show loading while checking auth
-	if (status === "loading") {
-		return (
-			<div className="flex items-center justify-center py-12">
-				<p className="text-gray-600">Loading...</p>
-			</div>
-		);
-	}
-
-	// Don't render if not authenticated or not admin
-	if (
-		!session ||
-		(session.user.role !== "ADMIN" && session.user.role !== "CRO")
-	) {
-		return null;
-	}
 
 	return (
-		<div>
-			{/* Header */}
-			<div className="mb-8 flex items-center justify-between">
-				<div>
-					<h1 className="text-4xl font-bold text-gray-900">Elections</h1>
-					<p className="text-gray-600">Manage elections, voters, and ballots</p>
-				</div>
-
-				<Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-					<DialogTrigger asChild>
-						<Button>
-							<Plus className="mr-2 h-4 w-4" />
-							Create Election
-						</Button>
-					</DialogTrigger>
-					<ElectionForm
-						mode="create"
-						onSubmit={handleCreate}
-						onCancel={() => setIsCreateOpen(false)}
-						isSubmitting={createMutation.isPending}
-					/>
-				</Dialog>
-			</div>
-
-			{/* Elections Grid */}
-			{isLoading ? (
-				<div className="text-center text-gray-600">Loading elections...</div>
-			) : elections && elections.length > 0 ? (
-				<div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+		<Page
+			title="Elections"
+			description="Manage elections, voters, and ballots"
+			actions={<CreateElectionDialog />}
+		>
+			{error ? (
+				<Empty>Couldn't load elections. {error.message}</Empty>
+			) : !elections ? (
+				<Loading>Loading elections…</Loading>
+			) : elections.length === 0 ? (
+				<Empty>
+					No elections yet. Create your first election to get started.
+				</Empty>
+			) : (
+				<ul className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-4">
 					{elections.map((election) => (
-						<Card key={election.id}>
-							<CardHeader>
-								<div className="flex items-start justify-between">
-									<div className="flex-1">
-										<CardTitle className="mb-1">{election.name}</CardTitle>
+						<li key={election.id} className="flex">
+							<Card className="flex-1">
+								<CardHeader>
+									<CardTitle>{election.name}</CardTitle>
+									<ElectionStatusBadge {...election} />
+									{election.description && (
 										<CardDescription className="line-clamp-2">
-											{election.description || "No description"}
+											{election.description}
 										</CardDescription>
-									</div>
-									{!election.isActive && (
-										<Badge variant="destructive" className="ml-2">
-											Voting Paused
-										</Badge>
 									)}
-								</div>
-							</CardHeader>
-							<CardContent>
-								<div className="mb-4 space-y-2 text-sm">
-									<div className="flex items-center gap-2 text-gray-600">
-										<Calendar className="h-4 w-4" />
-										<span>
-											{formatDateInAppTz(new Date(election.startTime))} –{" "}
-											{formatDateInAppTz(new Date(election.endTime))}
-										</span>
-									</div>
-									<div className="flex items-center gap-2 text-gray-600">
-										<Users className="h-4 w-4" />
-										<span>{election._count.eligibleVoters} voters</span>
-									</div>
-									<div className="flex items-center gap-2 text-gray-600">
-										<Vote className="h-4 w-4" />
-										<span>
-											{election._count.ballots} ballots, {election._count.votes}{" "}
-											votes
-										</span>
-									</div>
-								</div>
-
-								<div className="flex gap-2">
-									<Button asChild className="flex-1" size="sm">
+								</CardHeader>
+								<p className="tabular-nums">
+									{formatDateInAppTz(election.startTime)} to{" "}
+									{formatDateInAppTz(election.endTime)}
+									<br />
+									{plural(election._count.eligibleVoters, "voter")},{" "}
+									{plural(election._count.ballots, "ballot")},{" "}
+									{plural(election._count.votes, "vote")}
+								</p>
+								<div className="mt-auto flex flex-wrap gap-2">
+									<Button asChild className="flex-1">
 										<Link href={`/admin/${election.id}`}>
-											<Settings className="mr-2 h-4 w-4" />
-											Manage
+											Manage<span className="sr-only"> {election.name}</span>
 										</Link>
 									</Button>
-									<Button
-										variant="outline"
-										size="sm"
-										onClick={() =>
-											handleDelete(
-												election.id,
-												election.name,
-												election._count.votes,
-											)
+									<ConfirmDialog
+										trigger={
+											<Button
+												variant="outline"
+												aria-label={`Delete ${election.name}`}
+											>
+												Delete
+											</Button>
 										}
-										disabled={deleteMutation.isPending}
-										aria-label={`Delete ${election.name}`}
-									>
-										<Trash2 className="h-4 w-4" aria-hidden="true" />
-									</Button>
+										title={`Delete "${election.name}"?`}
+										description={`It will disappear from this page and voting in it will stop. It can't be edited afterwards. Its votes (${formatCount(election._count.votes)}), voters list, ballots and audit log are kept for the record.`}
+										confirmLabel="Delete election"
+										destructive
+										onConfirm={() =>
+											deleteElection.mutateAsync({ id: election.id })
+										}
+									/>
 								</div>
-							</CardContent>
-						</Card>
+							</Card>
+						</li>
 					))}
-				</div>
-			) : (
-				<Card className="p-12 text-center">
-					<p className="mb-4 text-gray-600">
-						No elections yet. Create your first election to get started.
-					</p>
-					<Button onClick={() => setIsCreateOpen(true)}>
-						<Plus className="mr-2 h-4 w-4" />
-						Create Election
-					</Button>
-				</Card>
+				</ul>
 			)}
-		</div>
+		</Page>
 	);
 }

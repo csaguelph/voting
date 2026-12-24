@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { getCanonicalCollege } from "@/lib/constants/colleges";
+import { APP_TIMEZONE } from "@/lib/datetime";
 import {
 	buildCollegeEligibleMap,
 	buildCollegeVotedMap,
@@ -379,6 +380,7 @@ export const adminRouter = createTRPCRouter({
 				pageSize: z.number().min(10).max(1000).default(100),
 				search: z.string().optional(),
 				college: z.string().optional(),
+				hasVoted: z.boolean().optional(),
 			}),
 		)
 		.query(async ({ ctx, input }) => {
@@ -397,6 +399,7 @@ export const adminRouter = createTRPCRouter({
 			const where: {
 				electionId: string;
 				college?: string;
+				hasVoted?: boolean;
 				OR?: Array<{
 					studentId?: { contains: string; mode: "insensitive" };
 					firstName?: { contains: string; mode: "insensitive" };
@@ -405,6 +408,7 @@ export const adminRouter = createTRPCRouter({
 				}>;
 			} = {
 				electionId: input.electionId,
+				hasVoted: input.hasVoted,
 			};
 
 			if (input.college) {
@@ -427,7 +431,8 @@ export const adminRouter = createTRPCRouter({
 					where,
 					skip,
 					take: input.pageSize,
-					orderBy: { lastName: "asc" },
+					// id breaks ties, so pages never overlap or skip a voter
+					orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
 				}),
 			]);
 
@@ -580,11 +585,6 @@ export const adminRouter = createTRPCRouter({
 				where: { id: input.electionId },
 				include: {
 					ballots: {
-						include: {
-							_count: {
-								select: { votes: true },
-							},
-						},
 						orderBy: [{ order: "asc" }, { createdAt: "asc" }],
 					},
 				},
@@ -646,6 +646,18 @@ export const adminRouter = createTRPCRouter({
 				buildCollegeVotedMap(ctx.db, input.electionId),
 			]);
 
+			// votedAt is stored in UTC without a time zone
+			const votedByDay = await ctx.db.$queryRaw<
+				{ day: string; voted: number }[]
+			>`
+				SELECT to_char("votedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${APP_TIMEZONE}, 'YYYY-MM-DD') AS day,
+					COUNT(*)::int AS voted
+				FROM eligible_voters
+				WHERE "electionId" = ${input.electionId} AND "votedAt" IS NOT NULL
+				GROUP BY 1
+				ORDER BY 1
+			`;
+
 			const collegeData = collegeStats.map((c) => {
 				const voted = votedMap.get(c.college) ?? 0;
 				const eligible = c._count;
@@ -680,7 +692,6 @@ export const adminRouter = createTRPCRouter({
 				const quorumThreshold = Math.ceil(
 					(eligibleVotersForBallot * quorumPercentage) / 100,
 				);
-				const voteCount = ballot._count.votes;
 				// Quorum = turnout (participated in election), not vote count on this ballot
 				const participatedCount =
 					ballotCollegeKey !== null
@@ -688,19 +699,16 @@ export const adminRouter = createTRPCRouter({
 						: totalVoted;
 				const hasReachedQuorum =
 					eligibleVotersForBallot > 0 && participatedCount >= quorumThreshold;
-				const quorumProgress =
-					quorumThreshold > 0 ? (participatedCount / quorumThreshold) * 100 : 0;
 
 				return {
 					id: ballot.id,
 					title: ballot.title,
 					type: ballot.type,
 					college: ballot.college,
-					voteCount,
+					participatedCount,
 					eligibleVoters: eligibleVotersForBallot,
 					quorumThreshold,
 					hasReachedQuorum,
-					quorumProgress: Math.min(quorumProgress, 100),
 					quorumPercentage,
 				};
 			});
@@ -714,6 +722,8 @@ export const adminRouter = createTRPCRouter({
 						: 0,
 				collegeData,
 				ballotStats,
+				/** Students who voted on each day (YYYY-MM-DD, Toronto time) */
+				votedByDay,
 				lastUpdated: new Date(),
 			};
 		}),

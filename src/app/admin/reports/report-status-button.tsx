@@ -1,6 +1,5 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
@@ -43,8 +42,7 @@ export function ReportStatusButton({
 				})
 			}
 		>
-			{busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-			{status === "OPEN" ? "Mark Resolved" : "Reopen"}
+			{busy ? "Saving…" : status === "OPEN" ? "Mark resolved" : "Reopen"}
 		</Button>
 	);
 }

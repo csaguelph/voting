@@ -27,8 +27,9 @@ test("an admin filters the audit log and exports it", async ({
 	await signInAs("ADMIN");
 
 	await page.goto("/admin/audit");
-	await page.getByRole("combobox", { name: "Election" }).click();
-	await page.getByRole("option", { name: election.name }).click();
+	await page
+		.getByRole("combobox", { name: "Election" })
+		.selectOption({ label: election.name });
 	const rows = page.getByRole("row").filter({ hasText: election.name });
 	await expect(rows).toHaveCount(3);
 	await expect(
@@ -36,8 +37,9 @@ test("an admin filters the audit log and exports it", async ({
 	).toHaveCount(0);
 	await expect(rows.first()).toContainText(actor);
 
-	await page.getByRole("combobox", { name: "Action Type" }).click();
-	await page.getByRole("option", { name: "Candidate Added" }).click();
+	await page
+		.getByRole("combobox", { name: "Action type" })
+		.selectOption({ label: "Candidate added" });
 	await expect(rows).toHaveCount(2);
 
 	// The export follows the filters
@@ -54,12 +56,12 @@ test("an admin filters the audit log and exports it", async ({
 	expect(csv).toContain(election.name);
 	expect(csv).not.toContain(other.name);
 
-	await page.getByRole("button", { name: "Clear Filters" }).click();
-	await expect(page.getByRole("combobox", { name: "Election" })).toHaveText(
-		"All elections",
+	await page.getByRole("button", { name: "Clear filters" }).click();
+	await expect(page.getByRole("combobox", { name: "Election" })).toHaveValue(
+		"",
 	);
-	await expect(page.getByRole("combobox", { name: "Action Type" })).toHaveText(
-		"All actions",
+	await expect(page.getByRole("combobox", { name: "Action type" })).toHaveValue(
+		"",
 	);
 });
 
@@ -78,11 +80,10 @@ test("deleting an election hides it but keeps its audit log", async ({
 	const admin = await signInAs("ADMIN");
 
 	await page.goto("/admin");
-	page.once("dialog", (dialog) => {
-		expect(dialog.message()).toContain("audit log are kept");
-		void dialog.accept();
-	});
 	await page.getByRole("button", { name: `Delete ${election.name}` }).click();
+	const dialog = page.getByRole("alertdialog");
+	await expect(dialog).toContainText("audit log are kept");
+	await dialog.getByRole("button", { name: "Delete election" }).click();
 	await expect(
 		page.getByRole("button", { name: `Delete ${election.name}` }),
 	).toHaveCount(0);
@@ -99,14 +100,13 @@ test("deleting an election hides it but keeps its audit log", async ({
 	await expect(page.getByText("This page could not be found.")).toBeVisible();
 
 	await page.goto("/admin/audit");
-	await page.getByRole("combobox", { name: "Election" }).click();
 	await page
-		.getByRole("option", { name: `${election.name} (deleted)` })
-		.click();
+		.getByRole("combobox", { name: "Election" })
+		.selectOption({ label: `${election.name} (deleted)` });
 	const rows = page.getByRole("row").filter({ hasText: election.name });
 	await expect(rows).toHaveCount(2);
 	// Newest first: the deletion, and who did it
-	await expect(rows.first()).toContainText("ELECTION DELETE");
+	await expect(rows.first()).toContainText("Election delete");
 	await expect(rows.first()).toContainText("(deleted)");
 	await expect(rows.first()).toContainText(admin.email ?? "");
 });

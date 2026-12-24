@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	formatCSVStats,
-	getCSVStats,
-	getPreviewRows,
-	parseCSVFromString,
-} from "./parser";
+import { getCSVStats, getPreviewRows, parseCSVFromString } from "./parser";
 
 const HEADER = "studentId,firstName,lastName,email,college";
 const csv = (...lines: string[]) => lines.join("\n");
@@ -202,21 +197,7 @@ describe("CSV stats and preview", () => {
 		expect(getCSVStats(rows)).toEqual({
 			totalRows: 4,
 			colleges: { COE: 2, OAC: 1 },
-			estimatedSizeKB: 1,
 		});
-	});
-
-	it("formats stats with percentages of all rows", () => {
-		expect(formatCSVStats(getCSVStats(rows))).toBe(
-			[
-				"Total Rows: 4",
-				"Estimated Size: 1 KB",
-				"",
-				"Distribution by College:",
-				"  COE: 2 (50.0%)",
-				"  OAC: 1 (25.0%)",
-			].join("\n"),
-		);
 	});
 
 	it("returns the first N rows for preview", () => {

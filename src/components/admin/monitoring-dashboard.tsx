@@ -1,250 +1,254 @@
 "use client";
 
-import { AlertCircle, CheckCircle, TrendingUp } from "lucide-react";
+import { Check, Clock } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Columns } from "@/components/layouts/columns";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { formatInAppTz } from "@/lib/datetime";
-import { api } from "@/trpc/react";
+import { Bars } from "@/components/ui/bars";
+import { Button } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Empty, Loading } from "@/components/ui/message";
+import { Stat, Stats } from "@/components/ui/stats";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/components/ui/table";
+import { collegeName } from "@/lib/constants/colleges";
+import {
+	formatDateForInput,
+	formatDateInAppTz,
+	formatSpokenInAppTz,
+	formatTimeInAppTz,
+	formatTimeLeft,
+} from "@/lib/datetime";
+import { formatCount, formatPercent, plural } from "@/lib/format";
+import { api, type RouterOutputs } from "@/trpc/react";
 
-interface MonitoringDashboardProps {
+type BallotQuorum =
+	RouterOutputs["admin"]["getMonitoringData"]["ballotStats"][number];
+
+/** Turnout and quorum, refreshed every 30 seconds */
+export function MonitoringDashboard({
+	electionId,
+	startTime,
+	endTime,
+	needsAttention,
+}: {
 	electionId: string;
-}
-
-export function MonitoringDashboard({ electionId }: MonitoringDashboardProps) {
-	const { data, isLoading, error } = api.admin.getMonitoringData.useQuery(
+	startTime: Date;
+	endTime: Date;
+	needsAttention?: ReactNode;
+}) {
+	const { data, error } = api.admin.getMonitoringData.useQuery(
 		{ electionId },
-		{
-			refetchInterval: 30000, // Refresh every 30 seconds
-		},
+		{ refetchInterval: 30_000 },
 	);
 
-	if (isLoading) {
-		return (
-			<div className="flex items-center justify-center py-12">
-				<p className="text-muted-foreground">Loading monitoring data...</p>
-			</div>
+	if (!data) {
+		return error ? (
+			<Empty>Couldn't load turnout. {error.message}</Empty>
+		) : (
+			<Loading>Loading turnout…</Loading>
 		);
 	}
 
-	if (error || !data) {
-		return (
-			<Card>
-				<CardContent className="py-8">
-					<p className="text-destructive text-center">
-						Failed to load monitoring data
-					</p>
-				</CardContent>
-			</Card>
-		);
-	}
+	const now = data.lastUpdated;
+	const votedOn = (date: Date) =>
+		data.votedByDay.find(({ day }) => day === formatDateForInput(date))
+			?.voted ?? 0;
+	const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+	const reached = data.ballotStats.filter((b) => b.hasReachedQuorum).length;
+	const short = data.ballotStats.length - reached;
+	const [deadlineLabel, deadline] =
+		startTime > now
+			? (["Opens in", startTime] as const)
+			: (["Closes in", endTime] as const);
 
 	return (
-		<div className="space-y-6">
-			{/* Overall Turnout */}
-			<Card>
-				<CardHeader>
-					<CardTitle className="flex items-center gap-2">
-						<TrendingUp className="h-5 w-5" />
-						Overall Voter Turnout
-					</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<div className="space-y-4">
-						<div className="flex items-center justify-between">
-							<div>
-								<p className="text-muted-foreground text-sm">
-									{data.totalVoted} of {data.totalEligibleVoters} voters
-								</p>
-							</div>
-							<div>
-								<p className="text-primary text-3xl font-bold">
-									{data.turnoutPercentage.toFixed(1)}%
-								</p>
-							</div>
-						</div>
-						<Progress
-							value={data.turnoutPercentage}
-							className="h-3"
-							aria-label="Overall voter turnout"
+		<>
+			<Stats>
+				<Stat
+					label="Turnout"
+					value={formatPercent(data.turnoutPercentage)}
+					detail={`${formatCount(data.totalVoted)} of ${formatCount(data.totalEligibleVoters)} students`}
+				/>
+				<Stat
+					label="Voted today"
+					value={formatCount(votedOn(now))}
+					detail={`${formatCount(votedOn(yesterday))} yesterday`}
+				/>
+				<Stat
+					label="Quorum reached"
+					value={`${reached} of ${data.ballotStats.length}`}
+					detail={
+						short === 0
+							? "No ballots short"
+							: `${plural(short, "ballot")} still short`
+					}
+				/>
+				{endTime > now ? (
+					<Stat
+						label={deadlineLabel}
+						value={formatTimeLeft(deadline.getTime() - now.getTime())}
+						detail={formatSpokenInAppTz(deadline)}
+					/>
+				) : (
+					<Stat
+						label="Voting"
+						value="Closed"
+						detail={formatSpokenInAppTz(endTime)}
+					/>
+				)}
+			</Stats>
+
+			<Columns
+				aside={
+					<>
+						{needsAttention}
+						{data.votedByDay.length > 0 && (
+							<Card>
+								<CardTitle>Students who voted, by day</CardTitle>
+								<Bars
+									items={data.votedByDay.map(({ day, voted }) => ({
+										id: day,
+										// Midday, so the date is the same in every time zone
+										label: formatDateInAppTz(new Date(`${day}T17:00:00Z`), {
+											weekday: "short",
+											year: undefined,
+											month: "short",
+											day: "numeric",
+										}),
+										value: voted,
+										text: formatCount(voted),
+									}))}
+								/>
+							</Card>
+						)}
+					</>
+				}
+			>
+				{data.totalEligibleVoters === 0 && (
+					<Empty
+						action={
+							<Button asChild>
+								<Link href={`/admin/${electionId}/voters`}>Import voters</Link>
+							</Button>
+						}
+					>
+						There are no voters yet, so no one can vote.
+					</Empty>
+				)}
+				{data.ballotStats.length === 0 ? (
+					<Empty
+						action={
+							<Button asChild>
+								<Link href={`/admin/${electionId}/ballots`}>
+									Set up ballots
+								</Link>
+							</Button>
+						}
+					>
+						There are no ballots yet.
+					</Empty>
+				) : (
+					<Card>
+						<CardTitle>Quorum, furthest behind first</CardTitle>
+						<QuorumTable ballots={data.ballotStats} />
+					</Card>
+				)}
+				{data.collegeData.length > 0 && (
+					<Card>
+						<CardTitle>Turnout by college</CardTitle>
+						<Bars
+							max={100}
+							items={[...data.collegeData]
+								.sort((a, b) => b.turnoutPercentage - a.turnoutPercentage)
+								.map((college) => ({
+									id: college.college,
+									label: collegeName(college.college),
+									value: college.turnoutPercentage,
+									text: (
+										<>
+											<span className="text-sm text-muted-foreground">
+												{formatCount(college.voted)} of{" "}
+												{formatCount(college.eligible)}
+											</span>{" "}
+											{formatPercent(college.turnoutPercentage)}
+										</>
+									),
+								}))}
 						/>
-					</div>
-				</CardContent>
-			</Card>
+					</Card>
+				)}
+			</Columns>
 
-			{/* Turnout by College */}
-			<Card>
-				<CardHeader>
-					<CardTitle>Turnout by College</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<div className="space-y-4">
-						{data.collegeData
-							.sort((a, b) => b.turnoutPercentage - a.turnoutPercentage)
-							.map((college) => (
-								<div key={college.college} className="space-y-2">
-									<div className="flex items-center justify-between">
-										<div className="flex items-center gap-2">
-											<span className="font-medium">{college.college}</span>
-											<span className="text-muted-foreground text-sm">
-												({college.voted}/{college.eligible})
-											</span>
-										</div>
-										<span className="text-sm font-semibold">
-											{college.turnoutPercentage.toFixed(1)}%
-										</span>
-									</div>
-									<div className="bg-muted relative h-8 overflow-hidden rounded-full">
-										<div
-											className="bg-primary h-full rounded-full transition-all duration-500"
-											style={{ width: `${college.turnoutPercentage}%` }}
-										/>
-									</div>
-								</div>
-							))}
-					</div>
-				</CardContent>
-			</Card>
-
-			{/* Quorum Status by Ballot */}
-			<Card>
-				<CardHeader>
-					<CardTitle>Quorum Status by Ballot</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<div className="space-y-6">
-						{data.ballotStats.map((ballot) => {
-							const hasEligible = ballot.eligibleVoters > 0;
-							const widthPercentage = hasEligible
-								? Math.max(
-										ballot.voteCount > 0 ? 0.5 : 0,
-										Math.min(
-											(ballot.voteCount / ballot.eligibleVoters) * 100,
-											100,
-										),
-									)
-								: 0;
-
-							return (
-								<div key={ballot.id} className="space-y-3">
-									<div className="flex items-start justify-between">
-										<div className="flex-1">
-											<div className="flex items-center gap-2">
-												<h4 className="font-semibold">{ballot.title}</h4>
-												<Badge
-													variant={
-														ballot.type === "EXECUTIVE"
-															? "default"
-															: ballot.type === "REFERENDUM"
-																? "destructive"
-																: "secondary"
-													}
-													className="text-xs"
-												>
-													{ballot.type}
-												</Badge>
-												{ballot.college && (
-													<Badge variant="outline" className="text-xs">
-														{ballot.college}
-													</Badge>
-												)}
-											</div>
-											<div className="mt-1 flex items-center gap-4 text-sm">
-												<span className="text-muted-foreground">
-													{ballot.voteCount} votes
-												</span>
-												<span className="text-muted-foreground">
-													Quorum: {ballot.quorumThreshold} votes (
-													{ballot.quorumPercentage}%)
-												</span>
-											</div>
-										</div>
-										<div className="flex items-center gap-2">
-											{ballot.hasReachedQuorum ? (
-												<Badge
-													variant="default"
-													className="bg-green-700 hover:bg-green-800"
-												>
-													<CheckCircle className="mr-1 h-3 w-3" />
-													Quorum Reached
-												</Badge>
-											) : !hasEligible ? (
-												<Badge variant="secondary">
-													<AlertCircle className="mr-1 h-3 w-3" />
-													No eligible voters
-												</Badge>
-											) : (
-												<Badge variant="secondary">
-													<AlertCircle className="mr-1 h-3 w-3" />
-													{ballot.quorumProgress.toFixed(0)}% to Quorum
-												</Badge>
-											)}
-										</div>
-									</div>
-
-									{/* Visual bar showing vote progress */}
-									<div className="space-y-1">
-										<div className="bg-muted relative h-8 overflow-hidden rounded-lg">
-											{/* Votes received bar */}
-											<div
-												className={`h-full transition-all duration-500 ${
-													ballot.hasReachedQuorum
-														? "bg-green-600"
-														: "bg-primary"
-												}`}
-												style={{
-													width: `${widthPercentage}%`,
-													minWidth: ballot.voteCount > 0 ? "4px" : "0",
-												}}
-											/>
-											{/* Quorum threshold marker (hide when no eligible to avoid division by zero) */}
-											{hasEligible && (
-												<div
-													className="bg-destructive absolute top-0 h-full w-0.5"
-													style={{
-														left: `${Math.min(
-															(ballot.quorumThreshold / ballot.eligibleVoters) *
-																100,
-															100,
-														)}%`,
-													}}
-													title={`Quorum threshold: ${ballot.quorumThreshold} votes (${ballot.quorumPercentage}%)`}
-												/>
-											)}
-										</div>
-										<div className="text-muted-foreground flex justify-between text-xs">
-											<span>
-												{ballot.voteCount} votes (
-												{hasEligible
-													? `${(
-															(ballot.voteCount / ballot.eligibleVoters) * 100
-														).toFixed(1)}%`
-													: "N/A"}
-												)
-											</span>
-											<span>
-												{ballot.eligibleVoters} eligible
-												{!hasEligible && " (no eligible voters)"}
-											</span>
-										</div>
-									</div>
-								</div>
-							);
-						})}
-					</div>
-				</CardContent>
-			</Card>
-
-			{/* Last Updated */}
-			<p className="text-muted-foreground text-center text-xs">
-				Last updated:{" "}
-				{formatInAppTz(new Date(data.lastUpdated), {
-					hour: "2-digit",
-					minute: "2-digit",
-					second: "2-digit",
-				})}{" "}
-				(Auto-refreshes every 30s)
+			<p className="text-sm text-muted-foreground">
+				Updated at {formatTimeInAppTz(now)}. Refreshes every 30 seconds.
 			</p>
-		</div>
+		</>
+	);
+}
+
+/** Voters a ballot still needs to reach quorum */
+const shortBy = (ballot: BallotQuorum) =>
+	ballot.hasReachedQuorum
+		? 0
+		: Math.max(0, ballot.quorumThreshold - ballot.participatedCount);
+
+function QuorumTable({ ballots }: { ballots: BallotQuorum[] }) {
+	return (
+		<Table caption="Quorum by ballot">
+			<TableHeader>
+				<TableRow>
+					<TableHead>Ballot</TableHead>
+					<TableHead numeric>Students voted</TableHead>
+					<TableHead numeric>Needed</TableHead>
+					<TableHead>Quorum</TableHead>
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{[...ballots]
+					.sort((a, b) => shortBy(b) - shortBy(a))
+					.map((ballot) => (
+						<TableRow key={ballot.id}>
+							<TableHead scope="row">
+								{ballot.title}
+								<span className="block text-sm font-normal text-muted-foreground">
+									{ballot.college
+										? `${collegeName(ballot.college)} students`
+										: "All students"}
+									, {ballot.quorumPercentage}%
+								</span>
+							</TableHead>
+							<TableCell numeric label="Students voted">
+								{formatCount(ballot.participatedCount)}
+							</TableCell>
+							<TableCell numeric label="Needed">
+								{formatCount(ballot.quorumThreshold)}
+							</TableCell>
+							<TableCell className="whitespace-nowrap">
+								{ballot.hasReachedQuorum ? (
+									<Badge variant="success">
+										<Check aria-hidden="true" />
+										Reached
+									</Badge>
+								) : ballot.eligibleVoters === 0 ? (
+									<Badge>No eligible voters</Badge>
+								) : (
+									<Badge variant="warning">
+										<Clock aria-hidden="true" />
+										{formatCount(shortBy(ballot))} more needed
+									</Badge>
+								)}
+							</TableCell>
+						</TableRow>
+					))}
+			</TableBody>
+		</Table>
 	);
 }

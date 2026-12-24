@@ -1,5 +1,12 @@
 import { createBallot, createElection, db, enrollVoter } from "./support/db";
-import { expect, expectNoHorizontalScroll, signIn, test } from "./support/test";
+import {
+	expect,
+	expectNoHorizontalScroll,
+	reviewBallot,
+	signIn,
+	submitBallot,
+	test,
+} from "./support/test";
 
 test.describe("reports to the CRO", () => {
 	test("a student reports their ballot as they submit it, and the CRO resolves it", async ({
@@ -23,40 +30,26 @@ test.describe("reports to the CRO", () => {
 		});
 
 		await page.goto(`/vote/${election.id}`);
-		await page
-			.getByRole("radio", { name: "Vote YES on this referendum" })
-			.check();
-		await page
-			.getByRole("button", { name: "Review votes before submission" })
-			.click();
-		await page.getByRole("button", { name: "Submit Votes" }).click();
-
-		const dialog = page.getByRole("dialog", {
-			name: "Confirm Vote Submission",
-		});
-		await expect(dialog).toContainText("only you may fill out your ballot");
-		await dialog
-			.getByRole("checkbox", { name: "Report this ballot to the CRO" })
-			.check();
-		await expect(dialog).toContainText("The CRO will see your name and email");
+		await page.getByRole("button", { name: /^Yes/ }).click();
+		await reviewBallot(page);
+		await page.getByRole("checkbox", { name: /Report this ballot/ }).check();
+		await expect(
+			page.getByText(/\(CRO\) will see your name and email/),
+		).toBeVisible();
 
 		// Submitting without a reason points at the missing field
-		await dialog.getByRole("button", { name: "Confirm & Submit" }).click();
-		await expect(dialog.getByText("Choose what happened.")).toBeVisible();
-		const reason = dialog.getByRole("combobox", { name: "What happened?" });
+		await page.getByRole("button", { name: "Submit my ballot" }).click();
+		await expect(page.getByText("Choose what happened.")).toBeVisible();
+		const reason = page.getByRole("combobox", { name: "What happened?" });
 		await expect(reason).toBeFocused();
 
 		await reason.selectOption({
 			label: "Someone pressured or watched me",
 		});
-		await dialog
+		await page
 			.getByRole("textbox", { name: /Tell the CRO more/ })
 			.fill(details);
-		await dialog.getByRole("button", { name: "Confirm & Submit" }).click();
-
-		await expect(
-			page.getByRole("heading", { name: "Vote Submitted Successfully!" }),
-		).toBeVisible();
+		await submitBallot(page);
 		await expect(
 			page.getByText("You reported this ballot to the Chief Returning Officer"),
 		).toBeVisible();
@@ -77,12 +70,12 @@ test.describe("reports to the CRO", () => {
 		try {
 			await signIn(croContext, "CRO");
 			await cro.goto("/admin");
-			await cro.getByRole("link", { name: "Reports" }).first().click();
+			await cro.getByRole("link", { name: /^Reports/ }).click();
 			await expect(cro).toHaveURL("/admin/reports");
 			const card = cro.getByRole("listitem").filter({ hasText: details });
 			await expect(card).toContainText("Rae Reporter");
 			await expect(card).toContainText("When submitting their ballot");
-			await card.getByRole("button", { name: "Mark Resolved" }).click();
+			await card.getByRole("button", { name: "Mark resolved" }).click();
 			await expect(card).toBeHidden();
 
 			await cro.getByRole("link", { name: "Resolved" }).click();
@@ -111,9 +104,9 @@ test.describe("reports to the CRO", () => {
 		await expect(
 			page.getByText("You have already voted in this election"),
 		).toBeVisible();
-		await page.getByRole("link", { name: "Report it to the CRO…" }).click();
+		await page.getByRole("link", { name: "Report it to the CRO" }).click();
 		await expect(
-			page.getByRole("heading", { name: "Report a Problem to the CRO" }),
+			page.getByRole("heading", { name: "Report a problem to the CRO" }),
 		).toBeVisible();
 		await expect(
 			page.getByRole("combobox", { name: "What happened?" }),
@@ -135,8 +128,8 @@ test.describe("reports to the CRO", () => {
 			`/vote/${election.id}/report?from=already-voted`,
 		);
 
-		await page.getByRole("button", { name: "Send Report" }).click();
-		const sent = page.getByRole("heading", { name: "Report Sent" });
+		await page.getByRole("button", { name: "Send report" }).click();
+		const sent = page.getByRole("heading", { name: "Report sent" });
 		await expect(sent).toBeVisible();
 		await expect(sent).toBeFocused();
 		await expect(page.getByText(student.email ?? "")).toBeVisible();
@@ -157,7 +150,7 @@ test.describe("reports to the CRO", () => {
 	}) => {
 		await signInAs("ADMIN");
 		await page.goto("/admin");
-		await expect(page.getByRole("link", { name: "Reports" })).toHaveCount(0);
+		await expect(page.getByRole("link", { name: /^Reports/ })).toHaveCount(0);
 		await page.goto("/admin/reports");
 		await expect(page).toHaveURL("/dashboard");
 	});

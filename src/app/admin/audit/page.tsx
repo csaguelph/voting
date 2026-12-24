@@ -1,221 +1,149 @@
 "use client";
 
-import { Download, Loader2, Search } from "lucide-react";
+import { Download } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+
 import { AuditLogTable } from "@/components/admin/audit-log-table";
+import { Page } from "@/components/layouts/page";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
+import { LabelledField } from "@/components/ui/labelled-field";
+import { Empty, Loading } from "@/components/ui/message";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Pagination } from "@/components/ui/pagination";
+import { downloadText } from "@/lib/download";
 import { api } from "@/trpc/react";
 
-export default function AuditLogsPage() {
-	const [electionFilter, setElectionFilter] = useState<string>("all");
-	const [actionFilter, setActionFilter] = useState<string>("all");
-	const [searchQuery, setSearchQuery] = useState<string>("");
-	const [page, setPage] = useState(0);
-	const pageSize = 50;
+const PAGE_SIZE = 50;
+const NO_FILTERS = { electionId: "", action: "", search: "" };
 
-	// Fetch audit logs
-	const { data, isLoading, error } = api.audit.getAuditLogs.useQuery({
-		electionId: electionFilter === "all" ? undefined : electionFilter,
-		action: actionFilter === "all" ? undefined : actionFilter,
-		search: searchQuery || undefined,
-		limit: pageSize,
-		offset: page * pageSize,
-	});
+/** Every recorded action in every election, with filters and an export */
+export default function AuditLogPage() {
+	const [filters, setFilters] = useState(NO_FILTERS);
+	const [page, setPage] = useState(1);
+	const electionId = filters.electionId || undefined;
+	const action = filters.action || undefined;
 
-	// Fetch elections for filter, including deleted ones
+	const { data, error } = api.audit.getAuditLogs.useQuery(
+		{
+			electionId,
+			action,
+			search: filters.search || undefined,
+			limit: PAGE_SIZE,
+			offset: (page - 1) * PAGE_SIZE,
+		},
+		// Keep the current rows up while the next ones load
+		{ placeholderData: (previous) => previous },
+	);
+	// Includes deleted elections
 	const { data: elections } = api.audit.getElections.useQuery();
-
-	// Fetch action types for filter
 	const { data: actionTypes } = api.audit.getActionTypes.useQuery();
-
 	const utils = api.useUtils();
 
-	// Export logs
+	const filterBy = (change: Partial<typeof NO_FILTERS>) => {
+		setFilters({ ...filters, ...change });
+		setPage(1);
+	};
+
 	const handleExport = async () => {
 		try {
-			const result = await utils.client.audit.exportAuditLogs.query({
-				electionId: electionFilter === "all" ? undefined : electionFilter,
-				action: actionFilter === "all" ? undefined : actionFilter,
+			const { csv, filename } = await utils.client.audit.exportAuditLogs.query({
+				electionId,
+				action,
 			});
-
-			const blob = new Blob([result.csv], { type: "text/csv" });
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement("a");
-			a.href = url;
-			a.download = result.filename;
-			a.click();
-			URL.revokeObjectURL(url);
-
-			toast.success("Audit logs exported successfully");
+			downloadText(csv, filename, "text/csv");
 		} catch (error) {
-			toast.error("Failed to export audit logs", {
-				description: error instanceof Error ? error.message : "Unknown error",
+			toast.error("Couldn't export the audit log", {
+				description: error instanceof Error ? error.message : undefined,
 			});
 		}
 	};
 
 	return (
-		<div className="container mx-auto space-y-6 p-6">
-			{/* Header */}
-			<div>
-				<h1 className="mb-2 text-4xl font-bold">Audit Logs</h1>
-				<p className="text-muted-foreground">
-					View and export comprehensive audit trails of all system actions
-				</p>
-			</div>
-
-			{/* Filters */}
+		<Page
+			title="Audit log"
+			description="Every action staff and voters take is recorded here. The export follows the election and action filters."
+			actions={
+				<Button variant="outline" onClick={handleExport}>
+					<Download aria-hidden="true" />
+					Export CSV
+				</Button>
+			}
+		>
 			<Card>
-				<CardHeader>
-					<CardTitle>Filters</CardTitle>
-				</CardHeader>
-				<CardContent className="space-y-4">
-					<div className="grid gap-4 md:grid-cols-3">
-						{/* Election Filter */}
-						<div className="space-y-2">
-							<label htmlFor="election-filter" className="text-sm font-medium">
-								Election
-							</label>
-							<Select value={electionFilter} onValueChange={setElectionFilter}>
-								<SelectTrigger id="election-filter">
-									<SelectValue placeholder="All elections" />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="all">All elections</SelectItem>
-									{elections?.map((election) => (
-										<SelectItem key={election.id} value={election.id}>
-											{election.deletedAt
-												? `${election.name} (deleted)`
-												: election.name}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
-
-						{/* Action Type Filter */}
-						<div className="space-y-2">
-							<label htmlFor="action-filter" className="text-sm font-medium">
-								Action Type
-							</label>
-							<Select value={actionFilter} onValueChange={setActionFilter}>
-								<SelectTrigger id="action-filter">
-									<SelectValue placeholder="All actions" />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="all">All actions</SelectItem>
-									{actionTypes?.map((action) => (
-										<SelectItem key={action.value} value={action.value}>
-											{action.label}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
-
-						{/* Search */}
-						<div className="space-y-2">
-							<label htmlFor="search-input" className="text-sm font-medium">
-								Search
-							</label>
-							<div className="relative">
-								<Search className="text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4" />
-								<Input
-									id="search-input"
-									placeholder="Search actions..."
-									value={searchQuery}
-									onChange={(e) => setSearchQuery(e.target.value)}
-									className="pl-8"
-								/>
-							</div>
-						</div>
-					</div>
-
-					<div className="flex items-center justify-between">
-						<Button
-							variant="outline"
-							onClick={() => {
-								setElectionFilter("");
-								setActionFilter("");
-								setSearchQuery("");
-								setPage(0);
-							}}
-						>
-							Clear Filters
-						</Button>
-
-						<Button variant="outline" onClick={handleExport}>
-							<Download className="mr-2 h-4 w-4" />
-							Export CSV
-						</Button>
-					</div>
-				</CardContent>
-			</Card>
-
-			{/* Results */}
-			<Card>
-				<CardHeader>
-					<div className="flex items-center justify-between">
-						<CardTitle>Audit Log Entries</CardTitle>
-						{data && (
-							<p className="text-muted-foreground text-sm">
-								Showing {page * pageSize + 1} -{" "}
-								{Math.min((page + 1) * pageSize, data.total)} of {data.total}{" "}
-								logs
-							</p>
+				<div className="grid gap-4 sm:grid-cols-3">
+					<LabelledField label="Election">
+						{(control) => (
+							<NativeSelect
+								{...control}
+								value={filters.electionId}
+								onChange={(e) => filterBy({ electionId: e.target.value })}
+							>
+								<option value="">All elections</option>
+								{elections?.map((election) => (
+									<option key={election.id} value={election.id}>
+										{election.name}
+										{election.deletedAt && " (deleted)"}
+									</option>
+								))}
+							</NativeSelect>
 						)}
-					</div>
-				</CardHeader>
-				<CardContent>
-					{isLoading ? (
-						<div className="flex items-center justify-center py-12">
-							<Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-						</div>
-					) : error ? (
-						<div className="text-destructive py-12 text-center">
-							<p>Error loading audit logs</p>
-							<p className="text-sm">{error.message}</p>
-						</div>
-					) : data ? (
-						<>
-							<AuditLogTable logs={data.logs} />
-
-							{/* Pagination */}
-							{data.total > pageSize && (
-								<div className="mt-4 flex items-center justify-between">
-									<Button
-										variant="outline"
-										onClick={() => setPage((p) => Math.max(0, p - 1))}
-										disabled={page === 0}
-									>
-										Previous
-									</Button>
-									<span className="text-muted-foreground text-sm">
-										Page {page + 1} of {Math.ceil(data.total / pageSize)}
-									</span>
-									<Button
-										variant="outline"
-										onClick={() => setPage((p) => p + 1)}
-										disabled={!data.hasMore}
-									>
-										Next
-									</Button>
-								</div>
-							)}
-						</>
-					) : null}
-				</CardContent>
+					</LabelledField>
+					<LabelledField label="Action type">
+						{(control) => (
+							<NativeSelect
+								{...control}
+								value={filters.action}
+								onChange={(e) => filterBy({ action: e.target.value })}
+							>
+								<option value="">All actions</option>
+								{actionTypes?.map(({ value, label }) => (
+									<option key={value} value={value}>
+										{label}
+									</option>
+								))}
+							</NativeSelect>
+						)}
+					</LabelledField>
+					<LabelledField label="Search">
+						{(control) => (
+							<Input
+								{...control}
+								type="search"
+								value={filters.search}
+								onChange={(e) => filterBy({ search: e.target.value })}
+							/>
+						)}
+					</LabelledField>
+				</div>
+				<Button
+					variant="outline"
+					className="self-start"
+					onClick={() => filterBy(NO_FILTERS)}
+				>
+					Clear filters
+				</Button>
+				{error ? (
+					<Empty>Couldn't load the audit log. {error.message}</Empty>
+				) : !data ? (
+					<Loading>Loading the audit log…</Loading>
+				) : data.logs.length === 0 ? (
+					<Empty>No entries match these filters.</Empty>
+				) : (
+					<AuditLogTable logs={data.logs} />
+				)}
+				{data && (
+					<Pagination
+						page={page}
+						pageSize={PAGE_SIZE}
+						total={data.total}
+						noun="entries"
+						onPageChange={setPage}
+					/>
+				)}
 			</Card>
-		</div>
+		</Page>
 	);
 }

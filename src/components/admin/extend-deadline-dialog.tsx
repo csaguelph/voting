@@ -1,9 +1,9 @@
 "use client";
 
-import { Calendar, Clock, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { type FormEvent, useState } from "react";
+
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -15,30 +15,28 @@ import {
 	DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { LabelledField } from "@/components/ui/labelled-field";
 import {
 	formatDateTimeLocalForInput,
-	formatInAppTz,
+	formatSpokenInAppTz,
 	parseDateTimeLocalInAppTz,
 } from "@/lib/datetime";
 import { api } from "@/trpc/react";
 
-interface ExtendDeadlineDialogProps {
-	electionId: string;
-	currentEndTime: Date;
-}
-
+/** Move an election's closing time later */
 export function ExtendDeadlineDialog({
 	electionId,
 	currentEndTime,
-}: ExtendDeadlineDialogProps) {
+}: {
+	electionId: string;
+	currentEndTime: Date;
+}) {
 	const [open, setOpen] = useState(false);
 	const [newEndTime, setNewEndTime] = useState("");
 	const router = useRouter();
-
 	const utils = api.useUtils();
 
-	const updateEndTime = api.admin.updateElectionEndTime.useMutation({
+	const extend = api.admin.updateElectionEndTime.useMutation({
 		onSuccess: async () => {
 			await utils.election.getById.invalidate({ id: electionId });
 			await utils.admin.getMonitoringData.invalidate({ electionId });
@@ -47,92 +45,59 @@ export function ExtendDeadlineDialog({
 		},
 	});
 
-	const handleSubmit = (e: React.FormEvent) => {
+	const handleSubmit = (e: FormEvent) => {
 		e.preventDefault();
-		if (!newEndTime) return;
-
-		const endDate = parseDateTimeLocalInAppTz(newEndTime);
-		updateEndTime.mutate({
+		extend.mutate({
 			electionId,
-			endTime: endDate,
+			endTime: parseDateTimeLocalInAppTz(newEndTime),
 		});
 	};
-
-	// Format current end time for display (America/Toronto)
-	const currentEndTimeFormatted = formatInAppTz(new Date(currentEndTime));
-
-	// Minimum for datetime-local: current end time in app TZ
-	const minDateTime = formatDateTimeLocalForInput(new Date(currentEndTime));
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button variant="outline" size="sm">
-					<Clock className="mr-2 h-4 w-4" />
-					Extend Deadline
-				</Button>
+				<Button variant="outline">Extend deadline</Button>
 			</DialogTrigger>
 			<DialogContent>
-				<form onSubmit={handleSubmit}>
+				<form onSubmit={handleSubmit} className="space-y-4">
 					<DialogHeader>
-						<DialogTitle>Extend Election Deadline</DialogTitle>
+						<DialogTitle>Extend election deadline</DialogTitle>
 						<DialogDescription>
-							Update the election end time to give voters more time. You can
-							only extend the deadline, not shorten it.
+							Voting closes {formatSpokenInAppTz(currentEndTime)}. You can only
+							make it later, not earlier.
 						</DialogDescription>
 					</DialogHeader>
-
-					<div className="space-y-4 py-4">
-						<div className="space-y-2">
-							<Label htmlFor="current-end">Current End Time</Label>
-							<div className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
-								<Calendar className="text-muted-foreground h-4 w-4" />
-								<span>{currentEndTimeFormatted}</span>
-							</div>
-						</div>
-
-						<div className="space-y-2">
-							<Label htmlFor="new-end">New End Time</Label>
+					<LabelledField
+						label="New end time"
+						hint="Toronto time, after the current deadline"
+					>
+						{(control) => (
 							<Input
-								id="new-end"
+								{...control}
 								type="datetime-local"
 								value={newEndTime}
 								onChange={(e) => setNewEndTime(e.target.value)}
-								min={minDateTime}
+								min={formatDateTimeLocalForInput(currentEndTime)}
 								required
 							/>
-							<p className="text-muted-foreground text-xs">
-								Select a date and time after the current deadline
-							</p>
-						</div>
-
-						{updateEndTime.error && (
-							<Alert variant="destructive">
-								<AlertDescription>
-									{updateEndTime.error.message}
-								</AlertDescription>
-							</Alert>
 						)}
-					</div>
-
+					</LabelledField>
+					{extend.error && (
+						<Alert variant="destructive" role="alert">
+							<p>{extend.error.message}</p>
+						</Alert>
+					)}
 					<DialogFooter>
 						<Button
 							type="button"
 							variant="outline"
 							onClick={() => setOpen(false)}
-							disabled={updateEndTime.isPending}
+							disabled={extend.isPending}
 						>
 							Cancel
 						</Button>
-						<Button type="submit" disabled={updateEndTime.isPending}>
-							{updateEndTime.isPending ? (
-								<>
-									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-									Updating...
-								</>
-							) : (
-								"Update Deadline"
-							)}
+						<Button type="submit" disabled={extend.isPending}>
+							{extend.isPending ? "Updating…" : "Update deadline"}
 						</Button>
 					</DialogFooter>
 				</form>

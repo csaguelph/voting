@@ -114,7 +114,10 @@ describe("verify.verifyVoteIntegrity", () => {
 				where: { voteHash: ctx.referendumHash },
 			});
 			const bobsVote = await db.vote.findFirstOrThrow({
-				where: { voteHash: { notIn: [ctx.referendumHash, ctx.presidentHash] } },
+				where: {
+					ballotId: ctx.referendum.id,
+					voteHash: { not: ctx.referendumHash },
+				},
 			});
 			// Re-stamp Bob's submission (vote, voter and its hash) to Alice's moment
 			await db.vote.update({

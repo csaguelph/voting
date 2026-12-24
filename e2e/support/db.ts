@@ -78,7 +78,9 @@ export async function createBallot(
 		seatsAvailable?: number;
 		question?: string;
 		order?: number;
-		candidates?: Array<string | { name: string; status: CandidateStatus }>;
+		candidates?: Array<
+			string | { name: string; status?: CandidateStatus; statement?: string }
+		>;
 	} = {},
 ) {
 	const { candidates = [], type = "EXECUTIVE", ...ballot } = options;

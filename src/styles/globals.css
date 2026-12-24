@@ -1,233 +1,87 @@
 @import "tailwindcss";
 
-@theme {
+/*
+ * Design tokens. Every colour, corner and page width in the app comes from
+ * here. Components use the token utilities (bg-card, text-warning,
+ * max-w-wide), never raw palette colours like bg-gray-50.
+ */
+@theme static {
 	--font-sans:
 		var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif,
 		"Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 
-	--radius-lg: 1rem;
-	--radius-md: 0.5rem;
-	--radius-sm: 0.25rem;
+	--radius-sm: 0.1875rem;
+	--radius-md: 0.25rem;
+	--radius-lg: 0.375rem;
 
-	/* A warning sign that rocks on its base once, to draw the eye */
-	--animate-attention: attention 900ms cubic-bezier(0.36, 0.07, 0.19, 0.97)
-		400ms both;
+	/* Page widths, applied by <Frame>. Reading and voting are narrow. */
+	--container-narrow: 46rem;
+	--container-wide: 76rem;
 
-	@keyframes attention {
-		0%,
-		100% {
-			transform: rotate(0) scale(1);
-		}
-		15% {
-			transform: rotate(-14deg) scale(1.12);
-		}
-		30% {
-			transform: rotate(12deg) scale(1.12);
-		}
-		45% {
-			transform: rotate(-9deg) scale(1.08);
-		}
-		60% {
-			transform: rotate(6deg) scale(1.04);
-		}
-		75% {
-			transform: rotate(-3deg) scale(1);
-		}
-	}
+	--color-background: #f0f2f2;
+	--color-foreground: #14181b;
+	--color-card: #fff;
+	--color-card-foreground: #14181b;
+	--color-popover: #fff;
+	--color-popover-foreground: #14181b;
+	--color-muted: #e9edee;
+	--color-muted-foreground: #4b555b;
+	--color-secondary: #e9edee;
+	--color-secondary-foreground: #14181b;
+	--color-accent: #e3f1f8;
+	--color-accent-foreground: #14181b;
+	--color-border: #cfd5d7;
+	--color-input: #6d777c;
+
+	--color-brand: #088ecb;
+	--color-primary: #05628c;
+	--color-primary-hover: #044b6c;
+	--color-primary-foreground: #fff;
+	--color-ring: #05628c;
+
+	--color-success: #1b6a36;
+	--color-success-muted: #e6f3ea;
+	--color-warning: #8a4b00;
+	--color-warning-muted: #fdf1dd;
+	--color-destructive: #b3261e;
+	--color-destructive-hover: #8c1d18;
+	--color-destructive-foreground: #fff;
+	--color-destructive-muted: #fcebea;
+
+	/* The paper ballot: white names on black, with white circles to mark */
+	--color-ballot: #121212;
+	--color-ballot-foreground: #fff;
+	--color-ballot-muted: #d6d6d6;
+	--color-ballot-line: #8a8a8a;
+	--color-ballot-mark: #0b4e78;
+	--color-ballot-focus: #7accf2;
 }
 
 @layer base {
-	:root {
-		--background: 0 0% 100%;
-		--foreground: 222.2 84% 4.9%;
-		--card: 0 0% 100%;
-		--card-foreground: 222.2 84% 4.9%;
-		--popover: 0 0% 100%;
-		--popover-foreground: 222.2 84% 4.9%;
-		--primary: 221.2 83.2% 53.3%;
-		--primary-foreground: 210 40% 98%;
-		--secondary: 210 40% 96.1%;
-		--secondary-foreground: 222.2 47.4% 11.2%;
-		--muted: 210 40% 96.1%;
-		--muted-foreground: 215.4 16.3% 43%;
-		--accent: 210 40% 96.1%;
-		--accent-foreground: 222.2 47.4% 11.2%;
-		--destructive: 0 72.2% 50.6%;
-		--destructive-hover: 0 73.7% 41.8%;
-		--destructive-foreground: 210 40% 98%;
-		--border: 214.3 31.8% 91.4%;
-		--input: 214.3 31.8% 91.4%;
-		--ring: 221.2 83.2% 53.3%;
-		--radius: 0.5rem;
-	}
-
-	.dark {
-		--background: 222.2 84% 4.9%;
-		--foreground: 210 40% 98%;
-		--card: 222.2 84% 4.9%;
-		--card-foreground: 210 40% 98%;
-		--popover: 222.2 84% 4.9%;
-		--popover-foreground: 210 40% 98%;
-		--primary: 217.2 91.2% 59.8%;
-		--primary-foreground: 222.2 47.4% 11.2%;
-		--secondary: 217.2 32.6% 17.5%;
-		--secondary-foreground: 210 40% 98%;
-		--muted: 217.2 32.6% 17.5%;
-		--muted-foreground: 215 20.2% 65.1%;
-		--accent: 217.2 32.6% 17.5%;
-		--accent-foreground: 210 40% 98%;
-		--destructive: 0 62.8% 30.6%;
-		--destructive-hover: 0 62.8% 24%;
-		--destructive-foreground: 210 40% 98%;
-		--border: 217.2 32.6% 17.5%;
-		--input: 217.2 32.6% 17.5%;
-		--ring: 224.3 76.3% 48%;
-	}
-
 	* {
-		border-color: hsl(var(--border));
+		border-color: var(--color-border);
+	}
+
+	html {
+		/* Keep focused controls clear of the sticky name and ballot bars */
+		scroll-padding-block: 6rem;
 	}
 
 	body {
-		background-color: hsl(var(--background));
-		color: hsl(var(--foreground));
-		font-feature-settings:
-			"rlig" 1,
-			"calt" 1;
-	}
-}
-
-/* Opaque, so white text keeps its contrast (unlike bg-destructive/90) */
-@utility bg-destructive-hover {
-	background-color: hsl(var(--destructive-hover));
-}
-
-@layer utilities {
-	/* Background colors using CSS variables */
-	.bg-background {
-		background-color: hsl(var(--background));
-	}
-	.bg-foreground {
-		background-color: hsl(var(--foreground));
-	}
-	.bg-card {
-		background-color: hsl(var(--card));
-	}
-	.bg-popover {
-		background-color: hsl(var(--popover));
-	}
-	.bg-primary {
-		background-color: hsl(var(--primary));
-	}
-	.bg-secondary {
-		background-color: hsl(var(--secondary));
-	}
-	.bg-muted {
-		background-color: hsl(var(--muted));
-	}
-	.bg-accent {
-		background-color: hsl(var(--accent));
-	}
-	.bg-destructive {
-		background-color: hsl(var(--destructive));
+		background-color: var(--color-background);
+		color: var(--color-foreground);
+		overflow-wrap: break-word;
 	}
 
-	/* Text colors */
-	.text-foreground {
-		color: hsl(var(--foreground));
-	}
-	.text-card-foreground {
-		color: hsl(var(--card-foreground));
-	}
-	.text-popover-foreground {
-		color: hsl(var(--popover-foreground));
-	}
-	.text-primary {
-		color: hsl(var(--primary));
-	}
-	.text-primary-foreground {
-		color: hsl(var(--primary-foreground));
-	}
-	.text-secondary-foreground {
-		color: hsl(var(--secondary-foreground));
-	}
-	.text-muted-foreground {
-		color: hsl(var(--muted-foreground));
-	}
-	.text-accent-foreground {
-		color: hsl(var(--accent-foreground));
-	}
-	.text-destructive {
-		color: hsl(var(--destructive));
-	}
-	.text-destructive-foreground {
-		color: hsl(var(--destructive-foreground));
+	/* One focus ring for everything, including plain links */
+	:focus-visible {
+		outline: 3px solid var(--color-ring);
+		outline-offset: 2px;
 	}
 
-	/* Border colors */
-	.border-input {
-		border-color: hsl(var(--input));
-	}
-	.border-ring {
-		border-color: hsl(var(--ring));
-	}
-	.border-destructive {
-		border-color: hsl(var(--destructive));
-	}
-
-	/* Ring colors */
-	.ring-ring {
-		--tw-ring-color: hsl(var(--ring));
-	}
-	.ring-destructive {
-		--tw-ring-color: hsl(var(--destructive));
-	}
-
-	/* Focus ring utilities */
-	.focus-visible\:ring-ring:focus-visible {
-		--tw-ring-color: hsl(var(--ring));
-	}
-	.focus-visible\:ring-ring\/50:focus-visible {
-		--tw-ring-color: hsl(var(--ring) / 0.5);
-	}
-	.focus-visible\:ring-destructive\/20:focus-visible {
-		--tw-ring-color: hsl(var(--destructive) / 0.2);
-	}
-	.dark\:focus-visible\:ring-destructive\/40:is(.dark *):focus-visible {
-		--tw-ring-color: hsl(var(--destructive) / 0.4);
-	}
-
-	/* Hover utilities */
-	.hover\:bg-primary\/90:hover {
-		background-color: hsl(var(--primary) / 0.9);
-	}
-	.hover\:bg-destructive\/90:hover {
-		background-color: hsl(var(--destructive) / 0.9);
-	}
-	.hover\:bg-accent:hover {
-		background-color: hsl(var(--accent));
-	}
-	.hover\:text-accent-foreground:hover {
-		color: hsl(var(--accent-foreground));
-	}
-	.hover\:bg-secondary\/80:hover {
-		background-color: hsl(var(--secondary) / 0.8);
-	}
-
-	/* Dark mode utilities */
-	.dark\:bg-destructive\/60:is(.dark *) {
-		background-color: hsl(var(--destructive) / 0.6);
-	}
-	.dark\:border-input:is(.dark *) {
-		border-color: hsl(var(--input));
-	}
-	.dark\:bg-input\/30:is(.dark *) {
-		background-color: hsl(var(--input) / 0.3);
-	}
-	.dark\:hover\:bg-input\/50:is(.dark *):hover {
-		background-color: hsl(var(--input) / 0.5);
-	}
-	.dark\:hover\:bg-accent\/50:is(.dark *):hover {
-		background-color: hsl(var(--accent) / 0.5);
+	button:not(:disabled),
+	summary,
+	select:not(:disabled) {
+		cursor: pointer;
 	}
 }

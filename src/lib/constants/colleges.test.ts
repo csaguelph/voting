@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { COLLEGES, getCanonicalCollege, isValidCollege } from "./colleges";
+import {
+	COLLEGES,
+	collegeName,
+	getCanonicalCollege,
+	isValidCollege,
+} from "./colleges";
 
 describe("colleges", () => {
 	it("lists the eight U of G colleges", () => {
@@ -30,5 +35,13 @@ describe("colleges", () => {
 		["", null],
 	])("canonicalises %j to %j", (input, expected) => {
 		expect(getCanonicalCollege(input)).toBe(expected);
+	});
+
+	it.each([
+		["COE", "College of Engineering"],
+		["ovc", "Ontario Veterinary College"],
+		["Unknown", "Unknown"],
+	])("names %j as %j", (code, expected) => {
+		expect(collegeName(code)).toBe(expected);
 	});
 });

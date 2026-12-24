@@ -3,6 +3,7 @@ import {
 	type BrowserContext,
 	test as base,
 	expect,
+	type Locator,
 	type Page,
 } from "@playwright/test";
 import type { UserRole } from "@prisma/client";
@@ -66,17 +67,44 @@ export async function expectNoAxeViolations(page: Page) {
 }
 
 /**
- * Get past the "Before You Vote" screen: enter the student ID once the
- * notice's reading time is up (the click waits for the button to enable)
+ * Get past the notice before the ballot: enter the student ID once the
+ * reading time is up (the click waits for the button to enable)
  */
 export async function confirmStudentId(page: Page, studentId: string) {
 	await expect(
-		page.getByRole("heading", { name: "Before You Vote", level: 1 }),
+		page.getByRole("heading", {
+			name: "Only you can fill out your ballot",
+			level: 1,
+		}),
 	).toBeVisible();
 	await page.getByRole("textbox", { name: "Student ID" }).fill(studentId);
-	await page.getByRole("button", { name: /^Continue to Ballot/ }).click();
+	await page.getByRole("button", { name: "Open my ballot" }).click();
 	await expect(
-		page.getByRole("heading", { name: "Cast Your Vote", level: 1 }),
+		page.getByRole("heading", { name: "Mark your ballot", level: 1 }),
+	).toBeVisible();
+}
+
+/** One question on the ballot, by its title */
+export const question = (page: Page, title: string) =>
+	page.getByRole("region", { name: new RegExp(`^\\d+\\. ${title}$`) });
+
+/** A candidate's row in a ranked question, which is tapped to rank them */
+export const candidate = (scope: Page | Locator, name: string) =>
+	scope.getByRole("button", {
+		name: new RegExp(`^${name} (not ranked|your )`),
+	});
+
+export async function reviewBallot(page: Page) {
+	await page.getByRole("link", { name: "Review my ballot" }).click();
+	await expect(
+		page.getByRole("heading", { name: "Check your ballot", level: 1 }),
+	).toBeVisible();
+}
+
+export async function submitBallot(page: Page) {
+	await page.getByRole("button", { name: "Submit my ballot" }).click();
+	await expect(
+		page.getByRole("heading", { name: "Your ballot is in", level: 1 }),
 	).toBeVisible();
 }
 

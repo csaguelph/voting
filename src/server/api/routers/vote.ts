@@ -15,9 +15,10 @@ import {
 } from "@/lib/voting/identity";
 import {
 	checkVoterEligibility,
+	completeBallotSelections,
 	getEligibleBallots,
 	VoteErrorCode,
-	validateBallotSelections,
+	VoteValidationError,
 } from "@/lib/voting/validator";
 import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
 
@@ -263,7 +264,8 @@ export const voteRouter = createTRPCRouter({
 
 	/**
 	 * Cast votes for an election (atomic transaction)
-	 * All votes must be valid or none are recorded
+	 * All votes must be valid or none are recorded. Ballots left out of `votes`
+	 * are recorded as abstaining.
 	 */
 	castVotes: protectedProcedure
 		.input(
@@ -326,22 +328,22 @@ export const voteRouter = createTRPCRouter({
 				});
 			}
 
-			// Step 3: Validate the submission against the voter's eligible ballots
-			if (input.votes.length === 0) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "No votes provided",
-				});
-			}
-
-			const invalid = await validateBallotSelections(
+			// Step 3: Validate the submission against the voter's eligible ballots,
+			// and abstain on any they left blank
+			const votes = await completeBallotSelections(
 				ctx.db,
 				input.electionId,
 				getCanonicalCollege(voter.college) ?? voter.college,
 				input.votes,
 			);
-			if (invalid) {
-				throw new TRPCError({ code: "BAD_REQUEST", message: invalid.message });
+			if (votes instanceof VoteValidationError) {
+				throw new TRPCError({ code: "BAD_REQUEST", message: votes.message });
+			}
+			if (votes.length === 0) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "There are no questions on your ballot",
+				});
 			}
 
 			// Step 4: Cast all votes in an atomic transaction
@@ -405,7 +407,7 @@ export const voteRouter = createTRPCRouter({
 					}> = [];
 
 					// Create vote records with hashes
-					for (const vote of input.votes) {
+					for (const vote of votes) {
 						// Generate vote hash (deterministic, no salt)
 						const voteHash = generateVoteHash({
 							electionId: input.electionId,
@@ -443,10 +445,10 @@ export const voteRouter = createTRPCRouter({
 								voterId: voter.id,
 								voterEmail: voterEmail,
 								voterStudentId: voter.studentId,
-								ballotCount: input.votes.length,
+								ballotCount: votes.length,
 								timestamp: now.toISOString(),
 								// Don't log which candidates were voted for (privacy)
-								ballotIds: input.votes.map((v) => v.ballotId),
+								ballotIds: votes.map((v) => v.ballotId),
 							},
 						},
 					});

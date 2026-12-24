@@ -1,10 +1,11 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -13,6 +14,7 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
+	DialogTrigger,
 } from "@/components/ui/dialog";
 import {
 	Form,
@@ -24,16 +26,10 @@ import {
 	FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { COLLEGES } from "@/lib/constants/colleges";
-import { api } from "@/trpc/react";
+import { COLLEGES, collegeName } from "@/lib/constants/colleges";
+import { api, type RouterOutputs } from "@/trpc/react";
 
 const ballotFormSchema = z.object({
 	title: z.string().min(1, "Title is required"),
@@ -50,346 +46,235 @@ type BallotFormValues = z.infer<typeof ballotFormSchema>;
 
 interface BallotFormProps {
 	electionId: string;
-	ballot?: {
-		id: string;
-		title: string;
-		type: "EXECUTIVE" | "DIRECTOR" | "REFERENDUM";
-		college?: string | null;
-		seatsAvailable: number;
-		preamble?: string | null;
-		question?: string | null;
-		sponsor?: string | null;
-	};
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
-	onSuccess?: () => void;
+	/** The ballot to edit. Without one, the form creates a ballot. */
+	ballot?: RouterOutputs["ballot"]["getByElection"][number];
 }
 
+/** Create or edit a ballot, in a dialog opened by `trigger` */
 export function BallotForm({
+	trigger,
+	...props
+}: BallotFormProps & { trigger: ReactNode }) {
+	const [open, setOpen] = useState(false);
+	return (
+		<Dialog open={open} onOpenChange={setOpen}>
+			<DialogTrigger asChild>{trigger}</DialogTrigger>
+			<DialogContent className="sm:max-w-2xl">
+				<BallotFields {...props} onDone={() => setOpen(false)} />
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+function BallotFields({
 	electionId,
 	ballot,
-	open,
-	onOpenChange,
-	onSuccess,
-}: BallotFormProps) {
-	const [isSubmitting, setIsSubmitting] = useState(false);
+	onDone,
+}: BallotFormProps & { onDone: () => void }) {
 	const utils = api.useUtils();
-
-	const createBallot = api.ballot.create.useMutation({
-		onSuccess: async () => {
-			await utils.ballot.getByElection.invalidate({ electionId });
-			onOpenChange(false);
-			form.reset();
-			onSuccess?.();
-		},
-	});
-
-	const updateBallot = api.ballot.update.useMutation({
-		onSuccess: async () => {
-			await utils.ballot.getByElection.invalidate({ electionId });
-			onOpenChange(false);
-			onSuccess?.();
-		},
-	});
+	const onSuccess = async () => {
+		await utils.ballot.getByElection.invalidate({ electionId });
+		onDone();
+	};
+	const create = api.ballot.create.useMutation({ onSuccess });
+	const update = api.ballot.update.useMutation({ onSuccess });
+	const isPending = create.isPending || update.isPending;
+	const error = create.error ?? update.error;
 
 	const form = useForm<BallotFormValues>({
 		resolver: zodResolver(ballotFormSchema),
 		defaultValues: {
-			title: "",
-			type: "EXECUTIVE",
-			college: undefined,
-			seatsAvailable: 1,
-			preamble: undefined,
-			question: undefined,
-			sponsor: undefined,
+			title: ballot?.title ?? "",
+			type: ballot?.type ?? "EXECUTIVE",
+			college: ballot?.college ?? undefined,
+			seatsAvailable: ballot?.seatsAvailable ?? 1,
+			preamble: ballot?.preamble ?? undefined,
+			question: ballot?.question ?? undefined,
+			sponsor: ballot?.sponsor ?? undefined,
 		},
 	});
+	const type = form.watch("type");
+	const isReferendum = type === "REFERENDUM";
 
-	// When the modal opens (or ballot changes), reset form so edit mode shows pre-filled data
-	useEffect(() => {
-		if (open) {
-			form.reset({
-				title: ballot?.title ?? "",
-				type: ballot?.type ?? "EXECUTIVE",
-				college: ballot?.college ?? undefined,
-				seatsAvailable: ballot?.seatsAvailable ?? 1,
-				preamble: ballot?.preamble ?? undefined,
-				question: ballot?.question ?? undefined,
-				sponsor: ballot?.sponsor ?? undefined,
-			});
-		}
-	}, [open, ballot, form]);
-
-	const ballotType = form.watch("type");
-	const isDirectorBallot = ballotType === "DIRECTOR";
-	const isReferendumBallot = ballotType === "REFERENDUM";
-
-	const onSubmit = async (data: BallotFormValues) => {
-		setIsSubmitting(true);
-		try {
-			if (ballot) {
-				// Update existing ballot
-				await updateBallot.mutateAsync({
-					id: ballot.id,
-					title: data.title,
-					college: isDirectorBallot ? data.college : undefined,
-					seatsAvailable: data.seatsAvailable,
-					preamble: isReferendumBallot ? data.preamble : undefined,
-					question: isReferendumBallot ? data.question : undefined,
-					sponsor: isReferendumBallot ? data.sponsor : undefined,
-				});
-			} else {
-				// Create new ballot
-				await createBallot.mutateAsync({
-					electionId,
-					title: data.title,
-					type: data.type,
-					college: isDirectorBallot ? data.college : undefined,
-					seatsAvailable: data.seatsAvailable,
-					preamble: isReferendumBallot ? data.preamble : undefined,
-					question: isReferendumBallot ? data.question : undefined,
-					sponsor: isReferendumBallot ? data.sponsor : undefined,
-				});
-			}
-		} finally {
-			setIsSubmitting(false);
-		}
+	const onSubmit = ({ type, ...data }: BallotFormValues) => {
+		const fields = {
+			title: data.title,
+			seatsAvailable: data.seatsAvailable,
+			college: type === "DIRECTOR" ? data.college : undefined,
+			preamble: isReferendum ? data.preamble : undefined,
+			question: isReferendum ? data.question : undefined,
+			sponsor: isReferendum ? data.sponsor : undefined,
+		};
+		if (ballot) update.mutate({ id: ballot.id, ...fields });
+		else create.mutate({ electionId, type, ...fields });
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-[600px]">
+		<Form {...form}>
+			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
 				<DialogHeader>
 					<DialogTitle>
-						{ballot ? "Edit Ballot" : "Create New Ballot"}
+						{ballot ? `Edit ${ballot.title}` : "Create new ballot"}
 					</DialogTitle>
 					<DialogDescription>
-						{ballot
-							? "Update the ballot details below."
-							: "Add a new ballot to this election. Executive ballots are for university-wide positions. Director ballots are for college-specific positions. Referendum ballots are for yes/no questions."}
+						Everyone votes on executive and referendum ballots. Only one
+						college's students vote on a director ballot.
 					</DialogDescription>
 				</DialogHeader>
-
-				<Form {...form}>
-					<form
-						onSubmit={form.handleSubmit(onSubmit)}
-						className="flex flex-col overflow-hidden"
+				<FormField
+					control={form.control}
+					name="type"
+					render={({ field }) => (
+						<FormItem>
+							<FormLabel>Ballot type</FormLabel>
+							<FormControl>
+								<NativeSelect {...field} disabled={Boolean(ballot)}>
+									<option value="EXECUTIVE">Executive (university-wide)</option>
+									<option value="DIRECTOR">Director (college-specific)</option>
+									<option value="REFERENDUM">
+										Referendum (yes/no question)
+									</option>
+								</NativeSelect>
+							</FormControl>
+							{ballot && (
+								<FormDescription>
+									Ballot type cannot be changed after creation.
+								</FormDescription>
+							)}
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+				<FormField
+					control={form.control}
+					name="title"
+					render={({ field }) => (
+						<FormItem>
+							<FormLabel>Title</FormLabel>
+							<FormControl>
+								<Input {...field} />
+							</FormControl>
+							<FormDescription>
+								{isReferendum
+									? "A short name for the referendum, such as Transit Funding"
+									: "The position being voted on, such as President"}
+							</FormDescription>
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+				{type === "DIRECTOR" && (
+					<FormField
+						control={form.control}
+						name="college"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>College</FormLabel>
+								<FormControl>
+									<NativeSelect {...field} value={field.value ?? ""}>
+										<option value="" disabled>
+											Select college
+										</option>
+										{COLLEGES.map((code) => (
+											<option key={code} value={code}>
+												{collegeName(code)}
+											</option>
+										))}
+									</NativeSelect>
+								</FormControl>
+								<FormDescription>
+									Only students from this college can vote on this ballot
+								</FormDescription>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				)}
+				{isReferendum ? (
+					<>
+						<FormField
+							control={form.control}
+							name="question"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Question</FormLabel>
+									<FormControl>
+										<Textarea {...field} />
+									</FormControl>
+									<FormDescription>
+										The yes or no question voters will answer
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={form.control}
+							name="preamble"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Preamble (optional)</FormLabel>
+									<FormControl>
+										<Textarea {...field} />
+									</FormControl>
+									<FormDescription>
+										Background information and context for voters
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={form.control}
+							name="sponsor"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Sponsor (optional)</FormLabel>
+									<FormControl>
+										<Input {...field} />
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+					</>
+				) : (
+					<FormField
+						control={form.control}
+						name="seatsAvailable"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Seats available</FormLabel>
+								<FormControl>
+									<Input type="number" min={1} {...field} />
+								</FormControl>
+								<FormDescription>
+									How many candidates can be elected
+								</FormDescription>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				)}
+				{error && (
+					<Alert variant="destructive" role="alert">
+						<p>{error.message}</p>
+					</Alert>
+				)}
+				<DialogFooter>
+					<Button
+						type="button"
+						variant="outline"
+						onClick={onDone}
+						disabled={isPending}
 					>
-						<div className="space-y-4 overflow-y-auto px-1 pr-3">
-							<FormField
-								control={form.control}
-								name="title"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Title</FormLabel>
-										<FormControl>
-											<Input
-												placeholder={
-													isReferendumBallot
-														? "e.g., Transit Funding"
-														: "e.g., President, COE Director"
-												}
-												{...field}
-											/>
-										</FormControl>
-										<FormDescription>
-											{isReferendumBallot
-												? "Internal short-form name for the referendum"
-												: "The position or role being voted on"}
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
-							<FormField
-								control={form.control}
-								name="type"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Ballot Type</FormLabel>
-										<Select
-											onValueChange={field.onChange}
-											value={field.value}
-											disabled={!!ballot}
-										>
-											<FormControl>
-												<SelectTrigger>
-													<SelectValue placeholder="Select ballot type" />
-												</SelectTrigger>
-											</FormControl>
-											<SelectContent>
-												<SelectItem value="EXECUTIVE">
-													Executive (University-wide)
-												</SelectItem>
-												<SelectItem value="DIRECTOR">
-													Director (College-specific)
-												</SelectItem>
-												<SelectItem value="REFERENDUM">
-													Referendum (Yes/No Question)
-												</SelectItem>
-											</SelectContent>
-										</Select>
-										<FormDescription>
-											{ballot
-												? "Ballot type cannot be changed after creation."
-												: "Executive ballots are open to all voters. Director ballots are restricted by college. Referendums are yes/no questions."}
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
-							{!isReferendumBallot && (
-								<FormField
-									control={form.control}
-									name="seatsAvailable"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Seats Available</FormLabel>
-											<FormControl>
-												<Input
-													type="number"
-													min={1}
-													placeholder="1"
-													{...field}
-													onChange={(e) =>
-														field.onChange(Number.parseInt(e.target.value, 10))
-													}
-												/>
-											</FormControl>
-											<FormDescription>
-												Number of positions available. Set to 2+ for multi-seat
-												elections where voters can select multiple candidates.
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							)}
-
-							{isReferendumBallot && (
-								<>
-									<FormField
-										control={form.control}
-										name="preamble"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Preamble</FormLabel>
-												<FormControl>
-													<Textarea
-														placeholder="Provide context and background for this referendum..."
-														className="min-h-[100px]"
-														{...field}
-													/>
-												</FormControl>
-												<FormDescription>
-													Background information and context for voters
-													(optional)
-												</FormDescription>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-
-									<FormField
-										control={form.control}
-										name="question"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Question *</FormLabel>
-												<FormControl>
-													<Textarea
-														placeholder="e.g., Do you support increasing student fees by $2 per semester to fund improved transit service?"
-														className="min-h-[80px]"
-														{...field}
-													/>
-												</FormControl>
-												<FormDescription>
-													The actual referendum question voters will answer
-												</FormDescription>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-
-									<FormField
-										control={form.control}
-										name="sponsor"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Sponsor</FormLabel>
-												<FormControl>
-													<Input
-														placeholder="e.g., CSA Board of Directors"
-														{...field}
-													/>
-												</FormControl>
-												<FormDescription>
-													Who is sponsoring this referendum (optional)
-												</FormDescription>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-								</>
-							)}
-
-							{isDirectorBallot && (
-								<FormField
-									control={form.control}
-									name="college"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>College</FormLabel>
-											<Select
-												onValueChange={field.onChange}
-												value={field.value ?? ""}
-											>
-												<FormControl>
-													<SelectTrigger>
-														<SelectValue placeholder="Select college" />
-													</SelectTrigger>
-												</FormControl>
-												<SelectContent>
-													{COLLEGES.map((college) => (
-														<SelectItem key={college} value={college}>
-															{college}
-														</SelectItem>
-													))}
-												</SelectContent>
-											</Select>
-											<FormDescription>
-												Only students from this college can vote on this ballot
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							)}
-						</div>
-						<DialogFooter className="mt-4">
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => onOpenChange(false)}
-								disabled={isSubmitting}
-							>
-								Cancel
-							</Button>
-							<Button type="submit" disabled={isSubmitting}>
-								{isSubmitting
-									? ballot
-										? "Updating..."
-										: "Creating..."
-									: ballot
-										? "Update Ballot"
-										: "Create Ballot"}
-							</Button>
-						</DialogFooter>
-					</form>
-				</Form>
-			</DialogContent>
-		</Dialog>
+						Cancel
+					</Button>
+					<Button type="submit" disabled={isPending}>
+						{isPending ? "Saving…" : ballot ? "Save" : "Create ballot"}
+					</Button>
+				</DialogFooter>
+			</form>
+		</Form>
 	);
 }
