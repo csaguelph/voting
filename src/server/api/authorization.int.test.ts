@@ -45,8 +45,7 @@ interface SeedOptions {
 }
 
 type Entry =
-	| [Access, (s: Seed) => unknown]
-	| [Access, (s: Seed) => unknown, SeedOptions];
+	[Access, (s: Seed) => unknown] | [Access, (s: Seed) => unknown, SeedOptions];
 
 const HOUR = 60 * 60 * 1000;
 const ENDED: SeedOptions = { phase: "ended" };

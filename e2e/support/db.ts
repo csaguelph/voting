@@ -153,8 +153,7 @@ export function enrollVoter(
 }
 
 type VoteData =
-	| { type: "YES" | "NO" | "ABSTAIN" }
-	| { type: "RANKED"; rankings: string[] };
+	{ type: "YES" | "NO" | "ABSTAIN" } | { type: "RANKED"; rankings: string[] };
 
 /**
  * Votes inserted directly, for tests about counting rather than casting.
