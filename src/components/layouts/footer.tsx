@@ -1,47 +1,50 @@
-"use client";
-
 import { GitCommit } from "lucide-react";
 import Link from "next/link";
+
+import { Frame } from "@/components/layouts/frame";
 
 export function Footer() {
 	const gitCommit = process.env.NEXT_PUBLIC_GIT_COMMIT_SHA;
 
 	return (
-		<footer className="mt-auto border-t border-gray-200 bg-white">
-			<div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-				<div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-					<div className="text-center text-sm text-gray-600 sm:text-left">
-						<p>© {new Date().getFullYear()} Central Student Association</p>
-						<p className="text-xs text-gray-500">
-							Secure, transparent, and verifiable elections
-						</p>
-						{gitCommit && (
-							<a
-								href={`https://github.com/csaguelph/voting/commit/${gitCommit}`}
-								target="_blank"
-								rel="noopener noreferrer"
-								className="flex items-center gap-1 font-mono text-xs text-gray-400 hover:text-gray-600 hover:underline"
-							>
-								<GitCommit className="h-3 w-3" />
-								{gitCommit.slice(0, 7)}
-							</a>
-						)}
-					</div>
-					<div className="flex gap-4 text-sm">
+		<footer className="mt-auto border-t bg-card print:hidden">
+			<Frame className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4 text-sm text-muted-foreground">
+				<p>© {new Date().getFullYear()} Central Student Association</p>
+				<ul className="flex flex-wrap items-center gap-x-6">
+					<li>
+						<Link
+							href="/about"
+							className="flex min-h-11 items-center underline-offset-4 hover:underline"
+						>
+							How it works
+						</Link>
+					</li>
+					<li>
 						<a
 							href="https://github.com/csaguelph/voting"
 							target="_blank"
 							rel="noopener noreferrer"
-							className="text-gray-600 hover:text-gray-900"
+							className="flex min-h-11 items-center underline-offset-4 hover:underline"
 						>
 							GitHub
 						</a>
-						<Link href="/about" className="text-gray-600 hover:text-gray-900">
-							How It Works
-						</Link>
-					</div>
-				</div>
-			</div>
+					</li>
+					{gitCommit && (
+						<li>
+							<a
+								href={`https://github.com/csaguelph/voting/commit/${gitCommit}`}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="flex min-h-11 items-center gap-1 font-mono underline-offset-4 hover:underline"
+							>
+								<GitCommit className="size-4" aria-hidden="true" />
+								<span className="sr-only">Version </span>
+								{gitCommit.slice(0, 7)}
+							</a>
+						</li>
+					)}
+				</ul>
+			</Frame>
 		</footer>
 	);
 }

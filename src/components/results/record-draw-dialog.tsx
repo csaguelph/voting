@@ -1,6 +1,6 @@
 "use client";
 
-import { Dices, Loader2 } from "lucide-react";
+import { Dices } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -71,8 +71,8 @@ export function RecordDrawDialog({
 			}}
 		>
 			<DialogTrigger asChild>
-				<Button size="sm" className="mt-3">
-					<Dices className="h-4 w-4" aria-hidden="true" />
+				<Button>
+					<Dices aria-hidden="true" />
 					Record draw result…
 				</Button>
 			</DialogTrigger>
@@ -87,7 +87,7 @@ export function RecordDrawDialog({
 				</DialogHeader>
 
 				<fieldset className="space-y-3">
-					<legend className="mb-2 text-sm font-medium">{prompt}</legend>
+					<legend className="mb-2 font-semibold">{prompt}</legend>
 					{tie.select === 1 ? (
 						<RadioGroup
 							value={selected[0] ?? ""}
@@ -145,10 +145,7 @@ export function RecordDrawDialog({
 							})
 						}
 					>
-						{record.isPending && (
-							<Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-						)}
-						Record draw result
+						{record.isPending ? "Recording…" : "Record draw result"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

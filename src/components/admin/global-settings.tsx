@@ -4,14 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
 	Form,
 	FormControl,
@@ -22,176 +17,122 @@ import {
 	FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { api } from "@/trpc/react";
+import { Empty, Loading } from "@/components/ui/message";
+import { api, type RouterOutputs } from "@/trpc/react";
+
+const percentage = z.coerce
+	.number<number>("Enter a number from 1 to 100")
+	.min(1, "Enter a number from 1 to 100")
+	.max(100, "Enter a number from 1 to 100");
 
 const quorumSchema = z.object({
-	executiveQuorum: z.number().min(1).max(100),
-	directorQuorum: z.number().min(1).max(100),
-	referendumQuorum: z.number().min(1).max(100),
+	executiveQuorum: percentage,
+	directorQuorum: percentage,
+	referendumQuorum: percentage,
 });
 
-type QuorumFormData = z.infer<typeof quorumSchema>;
+type QuorumValues = z.infer<typeof quorumSchema>;
 
+const FIELDS = [
+	{
+		name: "executiveQuorum",
+		label: "Executive quorum (%)",
+		hint: "For President, VP Internal, and other executive positions",
+	},
+	{
+		name: "directorQuorum",
+		label: "Director quorum (%)",
+		hint: "For college director positions, worked out per college",
+	},
+	{
+		name: "referendumQuorum",
+		label: "Referendum quorum (%)",
+		hint: "For referendums",
+	},
+] as const satisfies {
+	name: keyof QuorumValues;
+	label: string;
+	hint: string;
+}[];
+
+/** The turnout each type of ballot needs for its result to count */
 export function GlobalSettings() {
-	const { data: settings, isLoading } = api.settings.getGlobal.useQuery();
+	const { data: settings, error } = api.settings.getGlobal.useQuery();
+	if (error) return <Empty>Couldn't load settings. {error.message}</Empty>;
+	if (!settings) return <Loading>Loading settings…</Loading>;
+	return <QuorumForm settings={settings} />;
+}
+
+function QuorumForm({
+	settings: { executiveQuorum, directorQuorum, referendumQuorum },
+}: {
+	settings: RouterOutputs["settings"]["getGlobal"];
+}) {
 	const utils = api.useUtils();
-
-	const updateMutation = api.settings.updateQuorum.useMutation({
-		onSuccess: () => {
-			void utils.settings.getGlobal.invalidate();
-		},
+	const update = api.settings.updateQuorum.useMutation({
+		onSuccess: () => utils.settings.getGlobal.invalidate(),
 	});
-
-	const form = useForm<QuorumFormData>({
+	const form = useForm<QuorumValues>({
 		resolver: zodResolver(quorumSchema),
-		defaultValues: {
-			executiveQuorum: 10,
-			directorQuorum: 10,
-			referendumQuorum: 20,
-		},
-		values: settings
-			? {
-					executiveQuorum: settings.executiveQuorum,
-					directorQuorum: settings.directorQuorum,
-					referendumQuorum: settings.referendumQuorum,
-				}
-			: undefined,
+		values: { executiveQuorum, directorQuorum, referendumQuorum },
 	});
-
-	const onSubmit = (data: QuorumFormData) => {
-		updateMutation.mutate(data);
-	};
-
-	if (isLoading) {
-		return (
-			<Card>
-				<CardContent className="py-8">
-					<p className="text-muted-foreground text-center">
-						Loading settings...
-					</p>
-				</CardContent>
-			</Card>
-		);
-	}
 
 	return (
 		<Card>
-			<CardHeader>
-				<CardTitle>Quorum Settings</CardTitle>
-				<CardDescription>
-					Set the minimum percentage of eligible voters required for each ballot
-					type to reach quorum
-				</CardDescription>
-			</CardHeader>
-			<CardContent>
-				<Form {...form}>
-					<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+			<Form {...form}>
+				<form
+					onSubmit={form.handleSubmit((values) => update.mutate(values))}
+					className="space-y-6"
+				>
+					{FIELDS.map(({ name, label, hint }) => (
 						<FormField
+							key={name}
 							control={form.control}
-							name="executiveQuorum"
+							name={name}
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>Executive Quorum (%)</FormLabel>
+									<FormLabel>{label}</FormLabel>
 									<FormControl>
 										<Input
 											type="number"
 											min={1}
 											max={100}
+											className="max-w-32"
 											{...field}
-											onChange={(e) =>
-												field.onChange(Number.parseInt(e.target.value, 10))
-											}
 										/>
 									</FormControl>
-									<FormDescription>
-										Minimum turnout percentage required for President, VP
-										Internal, and other executive positions
-									</FormDescription>
+									<FormDescription>{hint}</FormDescription>
 									<FormMessage />
 								</FormItem>
 							)}
 						/>
-
-						<FormField
-							control={form.control}
-							name="directorQuorum"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Director Quorum (%)</FormLabel>
-									<FormControl>
-										<Input
-											type="number"
-											min={1}
-											max={100}
-											{...field}
-											onChange={(e) =>
-												field.onChange(Number.parseInt(e.target.value, 10))
-											}
-										/>
-									</FormControl>
-									<FormDescription>
-										Minimum turnout percentage required for college director
-										positions (calculated per college)
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						<FormField
-							control={form.control}
-							name="referendumQuorum"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Referendum Quorum (%)</FormLabel>
-									<FormControl>
-										<Input
-											type="number"
-											min={1}
-											max={100}
-											{...field}
-											onChange={(e) =>
-												field.onChange(Number.parseInt(e.target.value, 10))
-											}
-										/>
-									</FormControl>
-									<FormDescription>
-										Minimum turnout percentage required for referendums
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						<div className="flex gap-2">
-							<Button type="submit" disabled={updateMutation.isPending}>
-								{updateMutation.isPending ? "Saving..." : "Save Settings"}
+					))}
+					<div className="flex flex-wrap gap-2">
+						<Button type="submit" disabled={update.isPending}>
+							{update.isPending ? "Saving…" : "Save settings"}
+						</Button>
+						{form.formState.isDirty && (
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => form.reset()}
+							>
+								Reset
 							</Button>
-							{form.formState.isDirty && (
-								<Button
-									type="button"
-									variant="outline"
-									onClick={() => form.reset()}
-								>
-									Reset
-								</Button>
-							)}
-						</div>
-
-						{updateMutation.isSuccess && (
-							<p className="text-sm text-green-700">
-								Settings saved successfully!
-							</p>
 						)}
-
-						{updateMutation.isError && (
-							<p className="text-destructive text-sm">
-								Failed to save settings. Please try again.
-							</p>
-						)}
-					</form>
-				</Form>
-			</CardContent>
+					</div>
+					{update.isSuccess && !form.formState.isDirty && (
+						<Alert variant="success" role="status">
+							<p>Settings saved</p>
+						</Alert>
+					)}
+					{update.error && (
+						<Alert variant="destructive" role="alert">
+							<p>Couldn't save settings. {update.error.message}</p>
+						</Alert>
+					)}
+				</form>
+			</Form>
 		</Card>
 	);
 }

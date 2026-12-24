@@ -1,5 +1,5 @@
 import { createBallot, createElection, db, enrollVoter } from "./support/db";
-import { expect, test } from "./support/test";
+import { candidate, expect, reviewBallot, test } from "./support/test";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -25,7 +25,7 @@ test.describe("who can vote", () => {
 
 		await page.goto(`/vote/${election.id}`);
 		await expect(
-			page.getByRole("heading", { name: "Not Eligible to Vote" }),
+			page.getByRole("heading", { name: "You can't vote in this election" }),
 		).toBeVisible();
 		await expect(
 			page.getByText("You are not registered to vote in this election"),
@@ -61,7 +61,7 @@ test.describe("who can vote", () => {
 
 			await page.goto(`/vote/${election.id}`);
 			await expect(
-				page.getByRole("heading", { name: "Not Eligible to Vote" }),
+				page.getByRole("heading", { name: "You can't vote in this election" }),
 			).toBeVisible();
 			await expect(page.getByText(reason)).toBeVisible();
 		});
@@ -83,24 +83,15 @@ test.describe("who can vote", () => {
 		});
 
 		await page.goto(`/vote/${election.id}`);
-		await page.getByRole("button", { name: "Rank Alice" }).click();
-		await page
-			.getByRole("button", { name: "Review votes before submission" })
-			.click();
-		await expect(
-			page.getByRole("heading", { name: "Review Your Votes" }),
-		).toBeVisible();
+		await candidate(page, "Alice").click();
+		await reviewBallot(page);
 
 		// Voting closes while the student is reviewing
 		await db.election.update({
 			where: { id: election.id },
 			data: { endTime: new Date(Date.now() - 1000) },
 		});
-		await page.getByRole("button", { name: "Submit Votes" }).click();
-		await page
-			.getByRole("dialog", { name: "Confirm Vote Submission" })
-			.getByRole("button", { name: "Confirm & Submit" })
-			.click();
+		await page.getByRole("button", { name: "Submit my ballot" }).click();
 
 		await expect(page.getByText("This election has ended")).toBeVisible();
 		await expect(page).toHaveURL(`/vote/${election.id}/review`);
@@ -116,7 +107,7 @@ test.describe("who can vote", () => {
 		await page.goto("/admin");
 		await expect(page).toHaveURL("/dashboard");
 		await expect(
-			page.getByRole("heading", { name: "Student Dashboard" }),
+			page.getByRole("heading", { name: "My elections" }),
 		).toBeVisible();
 	});
 });

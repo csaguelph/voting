@@ -8,7 +8,15 @@ import {
 	seedVotes,
 } from "./support/db";
 import { redis } from "./support/redis";
-import { expect, signIn, test } from "./support/test";
+import {
+	candidate,
+	expect,
+	question,
+	reviewBallot,
+	signIn,
+	submitBallot,
+	test,
+} from "./support/test";
 
 const closeVoting = (electionId: string) =>
 	db.election.update({
@@ -18,7 +26,7 @@ const closeVoting = (electionId: string) =>
 
 /** Confirm one of the results page's alert-dialog actions */
 async function confirmAction(page: Page, label: string) {
-	await page.getByRole("button", { name: label }).first().click();
+	await page.getByRole("button", { name: label }).click();
 	await page
 		.getByRole("alertdialog")
 		.getByRole("button", { name: label })
@@ -53,19 +61,12 @@ test("closing out an election, from the last vote to public results", async ({
 		identityConfirmed: true,
 	});
 	await student.goto(`/vote/${election.id}`);
-	await student.getByRole("button", { name: "Rank Alice" }).click();
-	await student.getByRole("button", { name: "Go to next ballot" }).click();
-	await student
-		.getByRole("radio", { name: "Vote YES on this referendum" })
-		.check();
-	await student
-		.getByRole("button", { name: "Review votes before submission" })
+	await candidate(student, "Alice").click();
+	await question(student, "Transit fee")
+		.getByRole("button", { name: /^Yes/ })
 		.click();
-	await student.getByRole("button", { name: "Submit Votes" }).click();
-	await student.getByRole("button", { name: "Confirm & Submit" }).click();
-	await expect(
-		student.getByRole("heading", { name: "Vote Submitted Successfully!" }),
-	).toBeVisible();
+	await reviewBallot(student);
+	await submitBallot(student);
 	const receiptHash = (
 		await db.vote.findFirstOrThrow({ where: { ballotId: president.id } })
 	).voteHash;
@@ -88,7 +89,7 @@ test("closing out an election, from the last vote to public results", async ({
 	const visitor = await publicContext.newPage();
 	await visitor.goto(`/results/${election.id}`);
 	await expect(
-		visitor.getByRole("heading", { name: "Results Not Available" }),
+		visitor.getByRole("heading", { name: "Results not available" }),
 	).toBeVisible();
 	await expect(visitor.getByText("Alice")).toHaveCount(0);
 
@@ -105,10 +106,8 @@ test("closing out an election, from the last vote to public results", async ({
 	const cro = await croContext.newPage();
 	await signIn(croContext, "CRO");
 	await cro.goto(`/admin/${election.id}/proof`);
-	await cro.getByRole("button", { name: "Generate Merkle Tree" }).click();
-	await expect(
-		cro.getByText("Merkle tree generated successfully!"),
-	).toBeVisible();
+	await cro.getByRole("button", { name: "Generate Merkle tree" }).click();
+	await expect(cro.getByText("Merkle tree generated")).toBeVisible();
 	const { merkleRoot } = await db.election.findUniqueOrThrow({
 		where: { id: election.id },
 	});
@@ -119,10 +118,14 @@ test("closing out an election, from the last vote to public results", async ({
 	await admin.goto(`/admin/${election.id}/results`);
 	const presidentResults = admin.getByRole("row", { name: /Alice/ });
 	await expect(presidentResults).toContainText("Winner");
-	await confirmAction(admin, "Finalize Results");
-	await expect(admin.getByText("Results finalized successfully")).toBeVisible();
-	await confirmAction(admin, "Publish Results");
-	await expect(admin.getByText("Results published successfully")).toBeVisible();
+	await confirmAction(admin, "Finalize results");
+	await expect(
+		admin.getByText("Results finalized", { exact: true }),
+	).toBeVisible();
+	await confirmAction(admin, "Publish results");
+	await expect(
+		admin.getByText("Results published", { exact: true }),
+	).toBeVisible();
 	await expect
 		.poll(async () =>
 			db.election.findUniqueOrThrow({
@@ -148,20 +151,21 @@ test("closing out an election, from the last vote to public results", async ({
 	expect(
 		await redis("KEYS", `election-results:${election.id}:*`),
 	).not.toHaveLength(0);
-	await visitor.getByRole("button", { name: "Show Charts" }).click();
-	await expect(visitor.locator(".recharts-wrapper").first()).toBeVisible();
+	await visitor.getByRole("button", { name: "Show charts" }).click();
+	await expect(
+		visitor.getByRole("region", { name: "President chart" }),
+	).toBeVisible();
 
 	// The student proves their vote is in the published tree
 	await student.goto("/verify/proof");
-	await student.getByRole("combobox", { name: "Election" }).click();
 	await student
-		.getByRole("option", { name: new RegExp(`^${election.name}`) })
-		.click();
+		.getByRole("combobox", { name: "Election" })
+		.selectOption(election.id);
 	await student.getByLabel("Vote Hash").fill(receiptHash);
-	await student.getByRole("button", { name: "Generate Proof" }).click();
+	await student.getByRole("button", { name: "Generate proof" }).click();
 	await expect(student.getByText(merkleRoot ?? "")).toBeVisible();
-	await student.getByRole("button", { name: "Verify This Proof" }).click();
-	await expect(student.getByText("Proof Valid")).toBeVisible();
+	await student.getByRole("button", { name: "Verify this proof" }).click();
+	await expect(student.getByText("Proof valid")).toBeVisible();
 
 	for (const context of [
 		studentContext,

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { notDeleted } from "@/lib/elections/queries";
+import { BALLOT_ORDER, isOnVotersBallot } from "@/lib/voting/validator";
 import {
 	createTRPCRouter,
 	protectedProcedure,
@@ -80,8 +81,14 @@ export const electionRouter = createTRPCRouter({
 				election: {
 					include: {
 						ballots: {
-							include: {
-								candidates: true,
+							orderBy: BALLOT_ORDER,
+							select: {
+								id: true,
+								title: true,
+								type: true,
+								college: true,
+								seatsAvailable: true,
+								_count: { select: { candidates: true } },
 							},
 						},
 					},
@@ -107,6 +114,10 @@ export const electionRouter = createTRPCRouter({
 
 		return eligibleVoters.map((ev) => ({
 			...ev.election,
+			// Only the questions that will be on this voter's ballot
+			ballots: ev.election.ballots.filter((ballot) =>
+				isOnVotersBallot(ballot, ev.college),
+			),
 			hasVoted: ev.hasVoted,
 			votedAt: ev.votedAt,
 			// Use consistent student info from most recent record

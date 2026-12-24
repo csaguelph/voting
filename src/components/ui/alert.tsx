@@ -4,63 +4,44 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
-	"relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
+	"min-w-0 space-y-2 rounded-r-lg border-l-4 px-4 py-3",
 	{
 		variants: {
 			variant: {
-				default: "bg-card text-card-foreground",
-				destructive:
-					"bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 [&>svg]:text-current",
+				info: "border-primary bg-accent",
+				success: "border-success bg-success-muted",
+				warning: "border-warning bg-warning-muted",
+				destructive: "border-destructive bg-destructive-muted",
 			},
 		},
 		defaultVariants: {
-			variant: "default",
+			variant: "info",
 		},
 	},
 );
 
+/**
+ * A notice that stands out from the page. It isn't announced by default: pass
+ * `role="alert"` or `role="status"` when it appears in response to an action.
+ */
 function Alert({
 	className,
 	variant,
+	title,
+	children,
 	...props
-}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+}: Omit<React.ComponentProps<"div">, "title"> &
+	VariantProps<typeof alertVariants> & { title?: React.ReactNode }) {
 	return (
 		<div
 			data-slot="alert"
-			role="alert"
 			className={cn(alertVariants({ variant }), className)}
 			{...props}
-		/>
+		>
+			{title && <p className="font-semibold">{title}</p>}
+			{children}
+		</div>
 	);
 }
 
-function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="alert-title"
-			className={cn(
-				"col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
-function AlertDescription({
-	className,
-	...props
-}: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="alert-description"
-			className={cn(
-				"text-muted-foreground col-start-2 grid justify-items-start gap-1 text-sm [&_p]:leading-relaxed",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
-export { Alert, AlertDescription, AlertTitle };
+export { Alert };

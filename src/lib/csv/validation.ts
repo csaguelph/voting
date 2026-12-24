@@ -232,26 +232,3 @@ export function validateCSVData(
 		rowCount: rows.length,
 	};
 }
-
-/**
- * Get a summary of validation results
- */
-export function getValidationSummary(result: ValidationResult): string {
-	if (result.valid) {
-		return `✅ All ${result.rowCount} rows are valid`;
-	}
-
-	const errorsByField = new Map<string, number>();
-	for (const error of result.errors) {
-		errorsByField.set(error.field, (errorsByField.get(error.field) ?? 0) + 1);
-	}
-
-	const summary = [
-		`❌ Found ${result.errors.length} errors in ${result.rowCount} rows:`,
-	];
-	for (const [field, count] of errorsByField) {
-		summary.push(`  - ${field}: ${count} errors`);
-	}
-
-	return summary.join("\n");
-}

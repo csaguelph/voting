@@ -181,10 +181,8 @@ export async function logResultsAction(
  * Helper function to get formatted action display name
  */
 export function getActionDisplayName(action: string): string {
-	return action
-		.split(/[._]/)
-		.map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-		.join(" ");
+	const words = action.toLowerCase().replace(/[._]/g, " ");
+	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /**

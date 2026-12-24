@@ -1,19 +1,38 @@
 import { Mail } from "lucide-react";
 import Link from "next/link";
+
+import { Page } from "@/components/layouts/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	Card,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
+import { Empty } from "@/components/ui/message";
+import { Pagination } from "@/components/ui/pagination";
 import { requireCRO } from "@/lib/auth/permissions";
 import { formatInAppTz } from "@/lib/datetime";
 import { REPORT_REASON_LABELS, REPORT_SOURCE_LABELS } from "@/lib/reports";
-import { cn } from "@/lib/utils";
+import type { RouterOutputs } from "@/trpc/react";
 import { api } from "@/trpc/server";
 import { ReportStatusButton } from "./report-status-button";
 
 const FILTERS = [
-	{ value: "open", label: "Open", status: "OPEN" },
-	{ value: "resolved", label: "Resolved", status: "RESOLVED" },
-	{ value: "all", label: "All", status: undefined },
+	{
+		value: "open",
+		label: "Open",
+		status: "OPEN",
+		empty: "No open reports.",
+	},
+	{
+		value: "resolved",
+		label: "Resolved",
+		status: "RESOLVED",
+		empty: "No resolved reports yet.",
+	},
+	{ value: "all", label: "All", status: undefined, empty: "No reports yet." },
 ] as const;
 
 /**
@@ -34,157 +53,109 @@ export default async function ReportsPage({
 		status: filter.status,
 		page: page - 1,
 	});
-	const pageCount = Math.max(1, Math.ceil(total / pageSize));
 	const pageHref = (n: number) =>
 		`/admin/reports?status=${filter.value}${n > 1 ? `&page=${n}` : ""}`;
-	const first = (page - 1) * pageSize + 1;
-	const last = Math.min(page * pageSize, total);
 
 	return (
-		<div className="container mx-auto space-y-6 p-6">
-			<div>
-				<h1 className="mb-2 text-4xl font-bold">Voter Reports</h1>
-				<p className="text-muted-foreground">
-					Students reporting a problem with their own ballot, such as someone
-					else voting for them. Follow up with each student by email. Reports
-					are for investigation only and never change the count.
-				</p>
-			</div>
-
+		<Page
+			title="Reports"
+			description="Students reporting a problem with their own ballot, such as someone else voting for them. Follow up with each student by email. Reports are for investigation only and never change the count."
+		>
 			<nav aria-label="Filter reports" className="flex flex-wrap gap-2">
 				{FILTERS.map((f) => (
-					<Link
+					<Button
 						key={f.value}
-						href={`/admin/reports?status=${f.value}`}
-						aria-current={f === filter ? "page" : undefined}
-						className={cn(
-							"inline-flex h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium",
-							f === filter
-								? "border-primary bg-primary text-primary-foreground"
-								: "hover:bg-accent bg-white",
-						)}
+						asChild
+						variant={f === filter ? "default" : "outline"}
 					>
-						{f.label}
-						{f.value === "open" && (
-							<span className="tabular-nums">({openCount})</span>
-						)}
-					</Link>
+						<Link
+							href={`/admin/reports?status=${f.value}`}
+							aria-current={f === filter ? "page" : undefined}
+						>
+							{f.label}
+							{f.value === "open" && ` (${openCount})`}
+						</Link>
+					</Button>
 				))}
 			</nav>
 
-			{reports.length === 0 ? (
-				<Card>
-					<CardContent className="text-muted-foreground py-10 text-center">
-						{page > 1 ? (
-							<>
-								No reports on this page.{" "}
-								<Link
-									href={pageHref(1)}
-									className="text-foreground font-medium underline underline-offset-4"
-								>
-									Go to the first page
-								</Link>
-							</>
-						) : filter.value === "open" ? (
-							"No open reports."
-						) : filter.value === "resolved" ? (
-							"No resolved reports yet."
-						) : (
-							"No reports yet."
-						)}
-					</CardContent>
-				</Card>
-			) : (
-				<ul className="space-y-4">
-					{reports.map((report) => (
-						<li key={report.id}>
-							<Card>
-								<CardHeader className="gap-3">
-									<div className="flex flex-wrap items-start justify-between gap-3">
-										<CardTitle className="min-w-0 text-lg">
-											<h2>{REPORT_REASON_LABELS[report.reason]}</h2>
-										</CardTitle>
-										<Badge
-											variant="secondary"
-											className={
-												report.status === "OPEN"
-													? "bg-amber-100 text-amber-800"
-													: "bg-green-100 text-green-700"
-											}
-										>
-											{report.status === "OPEN" ? "Open" : "Resolved"}
-										</Badge>
-									</div>
-									<p className="text-muted-foreground text-sm">
-										<span className="tabular-nums">
-											{formatInAppTz(report.createdAt)}
-										</span>{" "}
-										· {report.election.name} ·{" "}
-										{REPORT_SOURCE_LABELS[report.source]}
-									</p>
-								</CardHeader>
-								<CardContent className="space-y-4">
-									<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-										<span className="font-medium">{report.voterName}</span>
-										<a
-											href={`mailto:${report.voterEmail}`}
-											className="inline-flex min-w-0 items-center gap-1 text-sm break-all underline underline-offset-4"
-										>
-											<Mail className="size-4 shrink-0" aria-hidden="true" />
-											{report.voterEmail}
-										</a>
-									</div>
-									{report.details ? (
-										<p className="bg-muted rounded-md p-3 text-sm break-words whitespace-pre-wrap">
-											{report.details}
-										</p>
-									) : (
-										<p className="text-muted-foreground text-sm italic">
-											No details given.
-										</p>
-									)}
-									<div className="flex flex-wrap items-center justify-between gap-3">
-										<p className="text-muted-foreground text-sm">
-											{report.status === "RESOLVED" && report.resolvedAt
-												? `Resolved ${formatInAppTz(report.resolvedAt)}${
-														report.resolvedByEmail
-															? ` by ${report.resolvedByEmail}`
-															: ""
-													}`
-												: null}
-										</p>
-										<ReportStatusButton id={report.id} status={report.status} />
-									</div>
-								</CardContent>
-							</Card>
-						</li>
-					))}
-				</ul>
-			)}
-
-			{total > pageSize && (
-				<nav
-					aria-label="Report pages"
-					className="flex flex-wrap items-center justify-between gap-3"
+			{reports.length > 0 ? (
+				<>
+					<ul className="space-y-4">
+						{reports.map((report) => (
+							<li key={report.id}>
+								<ReportCard report={report} />
+							</li>
+						))}
+					</ul>
+					<Pagination
+						page={page}
+						pageSize={pageSize}
+						total={total}
+						noun="reports"
+						hrefFor={pageHref}
+					/>
+				</>
+			) : page > 1 ? (
+				<Empty
+					action={
+						<Button asChild variant="outline">
+							<Link href={pageHref(1)}>Go to the first page</Link>
+						</Button>
+					}
 				>
-					<p className="text-muted-foreground text-sm tabular-nums">
-						Showing {first.toLocaleString("en-CA")}–
-						{last.toLocaleString("en-CA")} of {total.toLocaleString("en-CA")}
-					</p>
-					<div className="flex gap-2">
-						{page > 1 && (
-							<Button asChild variant="outline">
-								<Link href={pageHref(page - 1)}>Newer</Link>
-							</Button>
-						)}
-						{page < pageCount && (
-							<Button asChild variant="outline">
-								<Link href={pageHref(page + 1)}>Older</Link>
-							</Button>
-						)}
-					</div>
-				</nav>
+					No reports on this page.
+				</Empty>
+			) : (
+				<Empty>{filter.empty}</Empty>
 			)}
-		</div>
+		</Page>
+	);
+}
+
+function ReportCard({
+	report,
+}: {
+	report: RouterOutputs["report"]["list"]["reports"][number];
+}) {
+	const isOpen = report.status === "OPEN";
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle>{REPORT_REASON_LABELS[report.reason]}</CardTitle>
+				<Badge variant={isOpen ? "warning" : "success"}>
+					{isOpen ? "Open" : "Resolved"}
+				</Badge>
+				<CardDescription>
+					{formatInAppTz(report.createdAt)}, {report.election.name},{" "}
+					{REPORT_SOURCE_LABELS[report.source]}
+				</CardDescription>
+			</CardHeader>
+			<div className="flex flex-wrap items-center gap-x-4">
+				<span className="font-semibold">{report.voterName}</span>
+				<Button asChild variant="link" size="inline" className="min-w-0">
+					<a href={`mailto:${report.voterEmail}`}>
+						<Mail aria-hidden="true" />
+						<span className="min-w-0 break-all">{report.voterEmail}</span>
+					</a>
+				</Button>
+			</div>
+			{report.details ? (
+				<p className="rounded-md bg-muted p-3 whitespace-pre-wrap">
+					{report.details}
+				</p>
+			) : (
+				<p className="text-muted-foreground">No details given.</p>
+			)}
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<ReportStatusButton id={report.id} status={report.status} />
+				{report.resolvedAt && !isOpen && (
+					<p className="text-muted-foreground">
+						Resolved {formatInAppTz(report.resolvedAt)}
+						{report.resolvedByEmail && ` by ${report.resolvedByEmail}`}
+					</p>
+				)}
+			</div>
+		</Card>
 	);
 }

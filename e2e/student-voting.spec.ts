@@ -1,8 +1,12 @@
 import { createBallot, createElection, db, enrollVoter } from "./support/db";
 import {
+	candidate,
 	confirmStudentId,
 	expect,
 	expectNoHorizontalScroll,
+	question,
+	reviewBallot,
+	submitBallot,
 	test,
 } from "./support/test";
 
@@ -50,8 +54,7 @@ test.describe("a student voting", () => {
 
 		await page.goto("/dashboard");
 		await page
-			.getByRole("link", { name: "Cast Your Vote" })
-			.and(page.locator(`[href="/vote/${election.id}"]`))
+			.getByRole("link", { name: `Get my ballot for ${election.name}` })
 			.click();
 
 		// Before the ballot: the campaign rules, then the student ID
@@ -62,84 +65,75 @@ test.describe("a student voting", () => {
 		await expect(
 			page.getByRole("link", { name: /csaonline\.ca\/elections-complaint/ }),
 		).toHaveAttribute("href", "https://csaonline.ca/elections-complaint");
-		const continueButton = page.getByRole("button", {
-			name: /^Continue to Ballot/,
-		});
-		await expect(continueButton).toBeDisabled();
+		const openButton = page.getByRole("button", { name: "Open my ballot" });
+		await expect(openButton).toBeDisabled();
 		await expectNoHorizontalScroll(page);
 		await page.getByRole("textbox", { name: "Student ID" }).fill("7654321");
-		await continueButton.click();
+		await openButton.click();
 		await expect(
 			page.getByText(
 				"That student ID doesn't match this account. 4 attempts left.",
 			),
 		).toBeVisible();
 		await confirmStudentId(page, "123 4567");
-		await expect(page.getByText("Welcome, Sam Student")).toBeVisible();
-		const jumpList = page.getByRole("navigation", {
-			name: "Jump to specific ballot",
-		});
-		await expect(jumpList.getByRole("listitem")).toHaveCount(3);
-		await expect(jumpList).not.toContainText("CBS Director");
+		await expect(page.getByText(/^Voting as Sam Student/)).toBeVisible();
+		await expect(page.getByText("0 of 3 answered")).toBeVisible();
+		await expect(page.getByText("CBS Director")).toHaveCount(0);
 		await expectNoHorizontalScroll(page);
 
-		// Ranked choice: rank Carol, Alice, Bob, then use the keyboard to move
-		// Bob above Alice
-		const ballot = page.getByRole("region", { name: "President" }).first();
-		for (const name of ["Carol", "Alice", "Bob"]) {
-			await ballot.getByRole("button", { name: `Rank ${name}` }).click();
+		// Ranked choice: tap Alice, Carol, Bob in order, then take Alice off, so
+		// the others close up, and tap her again to put her last
+		const ballot = question(page, "President");
+		const order = ballot.getByRole("list", { name: "Your order" });
+		for (const name of ["Alice", "Carol", "Bob"]) {
+			await candidate(ballot, name).click();
 		}
-		await ballot.getByRole("group", { name: /^3rd choice: Bob/ }).focus();
-		await page.keyboard.press("Control+ArrowUp");
-		await expect(
-			ballot
-				.getByRole("list", { name: "Your ranked candidates" })
-				.getByRole("listitem"),
-		).toHaveText([/Carol/, /Bob/, /Alice/]);
-		await expect(
-			ballot.getByRole("group", { name: /^2nd choice: Bob/ }),
-		).toBeFocused();
+		await expect(order.getByRole("listitem")).toHaveText([
+			"Alice",
+			"Carol",
+			"Bob",
+		]);
+		await candidate(ballot, "Alice").click();
+		await expect(order.getByRole("listitem")).toHaveText(["Carol", "Bob"]);
+		await expect(candidate(ballot, "Carol")).toHaveAccessibleName(
+			"Carol your 1st choice",
+		);
+		// From the keyboard
+		await candidate(ballot, "Alice").focus();
+		await page.keyboard.press("Enter");
+		await expect(ballot.getByRole("status")).toHaveText(
+			"Alice is your 3rd choice",
+		);
 
 		// Multi-seat director ballot: abstain
-		await page.getByRole("button", { name: "Go to next ballot" }).click();
-		await page
-			.getByRole("region", { name: "COE Director" })
-			.first()
-			.getByRole("button", { name: "Abstain from voting on this ballot" })
+		await question(page, "COE Director")
+			.getByRole("button", { name: "Abstain from this question" })
 			.click();
 
-		// Referendum: YES
-		await page.getByRole("button", { name: "Go to next ballot" }).click();
+		// Referendum: yes
+		const fee = question(page, "Transit fee");
 		await expect(
-			page.getByText("Do you support the transit fee?"),
+			fee.getByText("Do you support the transit fee?"),
 		).toBeVisible();
-		await page
-			.getByRole("radio", { name: "Vote YES on this referendum" })
-			.check();
-		await expect(page.getByRole("status").first()).toContainText("3 completed");
+		await fee.getByRole("button", { name: /^Yes/ }).click();
+		await expect(page.getByText("3 of 3 answered")).toBeVisible();
 
-		await page
-			.getByRole("button", { name: "Review votes before submission" })
-			.click();
+		await reviewBallot(page);
 		await expect(
-			page.getByRole("heading", { name: "Review Your Votes" }),
-		).toBeVisible();
-		const summary = page.getByRole("region", { name: "Vote summary" });
-		await expect(summary).toContainText("1. Carol");
-		await expect(summary).toContainText("2. Bob");
-		await expect(summary).toContainText("3. Alice");
+			page.getByRole("region", { name: "President" }).getByRole("listitem"),
+		).toHaveText(["1Carol", "2Bob", "3Alice"]);
+		await expect(
+			page.getByRole("region", { name: "COE Director" }),
+		).toContainText("Abstain");
 		await expectNoHorizontalScroll(page);
 
-		await page.getByRole("button", { name: "Submit Votes" }).click();
-		await page
-			.getByRole("dialog", { name: "Confirm Vote Submission" })
-			.getByRole("button", { name: "Confirm & Submit" })
-			.click();
-		await expect(page).toHaveURL(`/vote/${election.id}/receipt`);
-		await expect(
-			page.getByRole("heading", { name: "Vote Submitted Successfully!" }),
-		).toBeVisible();
+		// Going back to change an answer keeps every mark
+		await page.getByRole("link", { name: "Change President" }).click();
+		await expect(page.getByText("3 of 3 answered")).toBeVisible();
+		await reviewBallot(page);
 
+		await submitBallot(page);
+		await expect(page).toHaveURL(`/vote/${election.id}/receipt`);
 		await expectNoHorizontalScroll(page);
 
 		// What was recorded matches what the student chose
@@ -171,15 +165,20 @@ test.describe("a student voting", () => {
 		// The verification portal finds a real hash and rejects a made-up one
 		const realHash = votes[0]?.voteHash ?? "";
 		const bogusHash = "0".repeat(64);
-		await page.getByRole("link", { name: "Verify Your Vote" }).click();
+		await page
+			.getByRole("main")
+			.getByRole("link", { name: "Check my vote" })
+			.click();
 		await expect(page).toHaveURL("/verify");
 		await page
 			.getByRole("textbox", { name: "Vote Hash(es)" })
 			.fill(`${realHash}\n${bogusHash}`);
 		await page.getByRole("button", { name: "Verify", exact: true }).click();
 		await expect(page.getByText("1 of 2 hash(es) verified")).toBeVisible();
-		await expect(page.getByText("Valid", { exact: true })).toHaveCount(1);
-		await expect(page.getByText("Invalid", { exact: true })).toHaveCount(1);
+		await expect(page.getByText("Vote verified", { exact: true })).toHaveCount(
+			1,
+		);
+		await expect(page.getByText("Not found", { exact: true })).toHaveCount(1);
 		await expect(page.getByText(`Election: ${election.name}`)).toBeVisible();
 
 		// Signed in, they can check that a hash is their own, unchanged vote
@@ -197,11 +196,53 @@ test.describe("a student voting", () => {
 		// Voting again is refused
 		await page.goto(`/vote/${election.id}`);
 		await expect(
-			page.getByRole("heading", { name: "Not Eligible to Vote" }),
+			page.getByRole("heading", { name: "You have already voted" }),
 		).toBeVisible();
 		await expect(
 			page.getByText("You have already voted in this election"),
 		).toBeVisible();
+	});
+
+	test("reads a full statement without changing any marks", async ({
+		page,
+		signInAs,
+	}) => {
+		const statement = Array.from({ length: 250 }, (_, i) => `word${i}`).join(
+			" ",
+		);
+		const election = await createElection();
+		await createBallot(election.id, {
+			title: "President",
+			candidates: [
+				{ name: "Alice", statement },
+				{ name: "Bob", statement: "Short." },
+			],
+		});
+		const student = await signInAs("STUDENT");
+		await enrollVoter(election.id, {
+			email: student.email ?? "",
+			identityConfirmed: true,
+		});
+		await page.goto(`/vote/${election.id}`);
+
+		await expect(page.getByText("Short.")).toBeVisible();
+		await expect(page.getByText(/word249$/)).toBeHidden();
+		await page
+			.getByRole("button", { name: "Read full statement from Alice" })
+			.click();
+		await expect(page.getByText(/word249$/)).toBeVisible();
+		await expect(page.getByText("0 of 1 answered")).toBeVisible();
+		await expectNoHorizontalScroll(page);
+
+		// Closing from the end goes back to the candidate
+		await page
+			.getByRole("button", { name: "Close and go back to Alice" })
+			.click();
+		await expect(page.getByText(/word249$/)).toBeHidden();
+		await expect(
+			page.getByRole("button", { name: "Read full statement from Alice" }),
+		).toBeFocused();
+		await expect(candidate(page, "Alice")).toBeInViewport();
 	});
 
 	test("too many wrong student IDs lock the ballot", async ({
@@ -223,7 +264,7 @@ test.describe("a student voting", () => {
 
 		await page.goto(`/vote/${election.id}`);
 		await page.getByRole("textbox", { name: "Student ID" }).fill("7654321");
-		await page.getByRole("button", { name: /^Continue to Ballot/ }).click();
+		await page.getByRole("button", { name: "Open my ballot" }).click();
 		const locked = page.getByRole("alert").filter({
 			has: page.getByRole("heading", {
 				name: "Ballot locked for your security",

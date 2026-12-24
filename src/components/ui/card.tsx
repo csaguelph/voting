@@ -2,12 +2,13 @@ import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+/** A bordered surface. It owns the padding, so its contents never set any. */
 function Card({ className, ...props }: React.ComponentProps<"div">) {
 	return (
 		<div
 			data-slot="card"
 			className={cn(
-				"bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6 shadow-sm",
+				"flex min-w-0 flex-col gap-4 rounded-lg border bg-card p-4 text-card-foreground sm:p-5",
 				className,
 			)}
 			{...props}
@@ -20,7 +21,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
 		<div
 			data-slot="card-header"
 			className={cn(
-				"@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6",
+				"flex flex-wrap items-start justify-between gap-x-4 gap-y-2",
 				className,
 			)}
 			{...props}
@@ -28,34 +29,26 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
 	);
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+/** The card's heading. Pass `as` when it isn't directly under the page title. */
+function CardTitle({
+	as: Heading = "h2",
+	className,
+	...props
+}: React.ComponentProps<"h2"> & { as?: "h2" | "h3" }) {
 	return (
-		<div
+		<Heading
 			data-slot="card-title"
-			className={cn("leading-none font-semibold", className)}
+			className={cn("min-w-0 text-lg leading-snug font-semibold", className)}
 			{...props}
 		/>
 	);
 }
 
-function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
+function CardDescription({ className, ...props }: React.ComponentProps<"p">) {
 	return (
-		<div
+		<p
 			data-slot="card-description"
-			className={cn("text-muted-foreground text-sm", className)}
-			{...props}
-		/>
-	);
-}
-
-function CardAction({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="card-action"
-			className={cn(
-				"col-start-2 row-span-2 row-start-1 self-start justify-self-end",
-				className,
-			)}
+			className={cn("basis-full text-muted-foreground", className)}
 			{...props}
 		/>
 	);
@@ -65,28 +58,10 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
 	return (
 		<div
 			data-slot="card-content"
-			className={cn("px-6", className)}
+			className={cn("min-w-0 space-y-4", className)}
 			{...props}
 		/>
 	);
 }
 
-function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="card-footer"
-			className={cn("flex items-center px-6 [.border-t]:pt-6", className)}
-			{...props}
-		/>
-	);
-}
-
-export {
-	Card,
-	CardAction,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-};
+export { Card, CardContent, CardDescription, CardHeader, CardTitle };

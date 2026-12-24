@@ -1,557 +1,350 @@
 "use client";
 
-import {
-	AlertCircle,
-	Download,
-	Eye,
-	EyeOff,
-	FileText,
-	Lock,
-	Unlock,
-} from "lucide-react";
-import Link from "next/link";
+import { Download, Eye, Lock } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+
+import { Columns } from "@/components/layouts/columns";
+import { Page } from "@/components/layouts/page";
 import { RecordDrawDialog } from "@/components/results/record-draw-dialog";
-import { ResultsChart } from "@/components/results/results-chart";
 import { ResultsTable } from "@/components/results/results-table";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatInAppTz } from "@/lib/datetime";
-import { formatDate } from "@/lib/results/formatter";
-import { api } from "@/trpc/react";
+import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Empty, Loading } from "@/components/ui/message";
+import { formatSpokenInAppTz } from "@/lib/datetime";
+import { downloadText } from "@/lib/download";
+import { formatCount, formatPercent } from "@/lib/format";
+import type { BallotResult } from "@/lib/results/calculator";
+import { describeOutcome } from "@/lib/results/outcome";
+import { cn } from "@/lib/utils";
+import { api, type RouterOutputs } from "@/trpc/react";
 
-export default function ResultsPage() {
-	const params = useParams();
-	const electionId = params.electionId as string;
-	const [showCharts, setShowCharts] = useState(false);
-	const [finalizeDialogOpen, setFinalizeDialogOpen] = useState(false);
-	const [publishDialogOpen, setPublishDialogOpen] = useState(false);
-	const [unpublishDialogOpen, setUnpublishDialogOpen] = useState(false);
+type Results = RouterOutputs["results"]["getElectionResults"];
 
-	const utils = api.useUtils();
-
-	// Fetch results
-	const { data: results, isLoading } = api.results.getElectionResults.useQuery({
+/** Check the count, finalize it, then publish it */
+export default function StaffResultsPage() {
+	const { electionId } = useParams<{ electionId: string }>();
+	const { data: results, error } = api.results.getElectionResults.useQuery({
 		electionId,
 	});
 
-	// Mutations
-	const finalizeMutation = api.results.finalizeResults.useMutation({
-		onSuccess: () => {
-			toast.success("Results finalized successfully");
-			utils.results.getElectionResults.invalidate({ electionId });
-			setFinalizeDialogOpen(false);
-		},
-		onError: (error) => {
-			toast.error("Failed to finalize results", {
-				description: error.message,
-			});
-		},
-	});
-
-	const publishMutation = api.results.publishResults.useMutation({
-		onSuccess: () => {
-			toast.success("Results published successfully");
-			utils.results.getElectionResults.invalidate({ electionId });
-			setPublishDialogOpen(false);
-		},
-		onError: (error) => {
-			toast.error("Failed to publish results", {
-				description: error.message,
-			});
-		},
-	});
-
-	const unpublishMutation = api.results.unpublishResults.useMutation({
-		onSuccess: () => {
-			toast.success("Results unpublished successfully");
-			utils.results.getElectionResults.invalidate({ electionId });
-			setUnpublishDialogOpen(false);
-		},
-		onError: (error) => {
-			toast.error("Failed to unpublish results", {
-				description: error.message,
-			});
-		},
-	});
-
-	// Export functions
-	const handleExportCSV = async () => {
-		try {
-			const data = await utils.client.results.exportResultsCSV.query({
-				electionId,
-			});
-			const blob = new Blob([data.csv], { type: "text/csv" });
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement("a");
-			a.href = url;
-			a.download = data.filename;
-			a.click();
-			URL.revokeObjectURL(url);
-			toast.success("CSV exported successfully");
-		} catch (error) {
-			toast.error("Failed to export CSV", {
-				description: error instanceof Error ? error.message : "Unknown error",
-			});
-		}
-	};
-
-	const handleExportJSON = async () => {
-		try {
-			const data = await utils.client.results.exportResultsJSON.query({
-				electionId,
-			});
-			const blob = new Blob([data.json], { type: "application/json" });
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement("a");
-			a.href = url;
-			a.download = data.filename;
-			a.click();
-			URL.revokeObjectURL(url);
-			toast.success("JSON exported successfully");
-		} catch (error) {
-			toast.error("Failed to export JSON", {
-				description: error instanceof Error ? error.message : "Unknown error",
-			});
-		}
-	};
-
-	const handleGenerateReport = async () => {
-		try {
-			const data = await utils.client.results.generateSummaryReport.query({
-				electionId,
-			});
-			const blob = new Blob([data.report], { type: "text/plain" });
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement("a");
-			a.href = url;
-			a.download = data.filename;
-			a.click();
-			URL.revokeObjectURL(url);
-			toast.success("Summary report generated successfully");
-		} catch (error) {
-			toast.error("Failed to generate report", {
-				description: error instanceof Error ? error.message : "Unknown error",
-			});
-		}
-	};
-
-	if (isLoading) {
-		return (
-			<div className="container mx-auto p-6">
-				<div className="flex items-center justify-center py-12">
-					<div className="text-center">
-						<div className="border-primary mb-4 h-8 w-8 animate-spin rounded-full border-4 border-t-transparent" />
-						<p className="text-muted-foreground">Loading results...</p>
-					</div>
-				</div>
-			</div>
-		);
-	}
-
 	if (!results) {
 		return (
-			<div className="container mx-auto p-6">
-				<Card>
-					<CardContent className="pt-6">
-						<div className="text-center">
-							<AlertCircle className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
-							<h3 className="mb-2 text-lg font-semibold">
-								Results Not Available
-							</h3>
-							<p className="text-muted-foreground">
-								Unable to load results for this election.
-							</p>
-						</div>
-					</CardContent>
-				</Card>
-			</div>
+			<Page title="Results">
+				{error ? (
+					<Empty>Couldn't load results. {error.message}</Empty>
+				) : (
+					<Loading>Loading results…</Loading>
+				)}
+			</Page>
 		);
 	}
 
-	// Check if election has ended
-	const electionEnded = new Date() > new Date(results.endTime);
+	const turnout = `${formatCount(results.totalVoted)} of ${formatCount(results.totalEligibleVoters)} students voted (${formatPercent(results.turnoutPercentage)}).`;
+
+	if (results.endTime > new Date()) {
+		return (
+			<Page title="Results" description={results.electionName}>
+				<Alert title="Results are hidden until voting closes">
+					<p>
+						Vote counts and winners will show here after voting closes{" "}
+						{formatSpokenInAppTz(results.endTime)}, so nothing can influence the
+						vote. So far {turnout}
+					</p>
+				</Alert>
+			</Page>
+		);
+	}
 
 	return (
-		<div className="container mx-auto space-y-6 p-6">
-			{/* Back Button */}
-			<div className="mb-2 flex items-center gap-2">
-				<Button variant="ghost" size="sm" asChild className="text-gray-700">
-					<Link href={`/admin/${electionId}`}>
-						← Back to {results.electionName}
-					</Link>
-				</Button>
-			</div>
-
-			{/* Warning if election hasn't ended */}
-			{!electionEnded && (
-				<Card className="border-blue-200 bg-blue-50">
-					<CardContent>
-						<div className="flex items-start gap-4">
-							<AlertCircle className="h-5 w-5 shrink-0 text-blue-600" />
-							<div>
-								<h3 className="mb-1 font-semibold text-blue-900">
-									Election Still In Progress
-								</h3>
-								<p className="text-sm text-blue-700">
-									Vote counts, percentages, and winners are hidden until the
-									election ends on{" "}
-									{formatInAppTz(new Date(results.endTime), {
-										year: "numeric",
-										month: "long",
-										day: "numeric",
-										hour: "2-digit",
-										minute: "2-digit",
-									})}
-									. This prevents any potential bias or premature disclosure of
-									results.
-								</p>
-							</div>
-						</div>
-					</CardContent>
-				</Card>
-			)}
-
-			{/* Header */}
-			<div className="flex items-start justify-between">
-				<div>
-					<h1 className="mb-2 text-3xl font-bold">{results.electionName}</h1>
-					<p className="text-muted-foreground">Election Results</p>
-				</div>
-				<div className="flex gap-2">
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => setShowCharts(!showCharts)}
-						disabled={!electionEnded}
-					>
-						{showCharts ? "Hide Charts" : "Show Charts"}
-					</Button>
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={handleExportCSV}
-						disabled={!electionEnded}
-					>
-						<Download className="mr-2 h-4 w-4" />
-						Export CSV
-					</Button>
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={handleExportJSON}
-						disabled={!electionEnded}
-					>
-						<Download className="mr-2 h-4 w-4" />
-						Export JSON
-					</Button>
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={handleGenerateReport}
-						disabled={!electionEnded}
-					>
-						<FileText className="mr-2 h-4 w-4" />
-						Summary Report
-					</Button>
-				</div>
-			</div>
-
-			{/* Status Cards */}
-			<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-				<Card>
-					<CardHeader className="pb-2">
-						<CardTitle className="text-sm font-medium">Turnout</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<div className="text-2xl font-bold">
-							{results.turnoutPercentage.toFixed(1)}%
-						</div>
-						<p className="text-muted-foreground text-xs">
-							{results.totalVoted} / {results.totalEligibleVoters} voters
-						</p>
-					</CardContent>
-				</Card>
-
-				<Card>
-					<CardHeader className="pb-2">
-						<CardTitle className="text-sm font-medium">Ballots</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<div className="text-2xl font-bold">{results.ballots.length}</div>
-						<p className="text-muted-foreground text-xs">Total ballots</p>
-					</CardContent>
-				</Card>
-
-				<Card>
-					<CardHeader className="pb-2">
-						<CardTitle className="text-sm font-medium">Status</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<div className="flex items-center gap-2">
-							{results.isFinalized ? (
-								<Badge variant="default" className="bg-blue-600">
-									<Lock className="mr-1 h-3 w-3" />
-									Finalized
-								</Badge>
-							) : (
-								<Badge variant="secondary">
-									<Unlock className="mr-1 h-3 w-3" />
-									Not Finalized
-								</Badge>
-							)}
-						</div>
-						{results.finalizedAt && (
-							<p className="text-muted-foreground mt-1 text-xs">
-								{formatDate(results.finalizedAt)}
-							</p>
-						)}
-					</CardContent>
-				</Card>
-
-				<Card>
-					<CardHeader className="pb-2">
-						<CardTitle className="text-sm font-medium">Visibility</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<div className="flex items-center gap-2">
-							{results.isPublished ? (
-								<Badge variant="default" className="bg-green-700">
-									<Eye className="mr-1 h-3 w-3" />
-									Published
-								</Badge>
-							) : (
-								<Badge variant="secondary">
-									<EyeOff className="mr-1 h-3 w-3" />
-									Not Published
-								</Badge>
-							)}
-						</div>
-						{results.publishedAt && (
-							<p className="text-muted-foreground mt-1 text-xs">
-								{formatDate(results.publishedAt)}
-							</p>
-						)}
-					</CardContent>
-				</Card>
-			</div>
-
-			{/* Actions */}
-			{electionEnded && (
-				<Card>
-					<CardHeader>
-						<CardTitle>Results Management</CardTitle>
-					</CardHeader>
-					<CardContent className="space-y-4">
-						{!results.isFinalized && (
-							<div className="flex items-start gap-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
-								<AlertCircle className="mt-0.5 h-5 w-5 text-blue-600" />
-								<div className="flex-1">
-									<h4 className="font-semibold text-blue-900">
-										Results Not Finalized
-									</h4>
-									<p className="mt-1 text-sm text-blue-700">
-										Once finalized, results cannot be changed. This prevents any
-										accidental modifications to the election outcome.
-									</p>
-									<Button
-										className="mt-3"
-										onClick={() => setFinalizeDialogOpen(true)}
-										disabled={finalizeMutation.isPending}
-									>
-										<Lock className="mr-2 h-4 w-4" />
-										Finalize Results
-									</Button>
-								</div>
-							</div>
-						)}
-
-						{results.isFinalized && !results.isPublished && (
-							<div className="flex items-start gap-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
-								<AlertCircle className="mt-0.5 h-5 w-5 text-blue-600" />
-								<div className="flex-1">
-									<h4 className="font-semibold text-blue-900">
-										Ready to Publish
-									</h4>
-									<p className="mt-1 text-sm text-blue-700">
-										Results are finalized and ready to be made public. Once
-										published, voters and the public can view the results.
-									</p>
-									<Button
-										className="mt-3"
-										onClick={() => setPublishDialogOpen(true)}
-										disabled={publishMutation.isPending}
-									>
-										<Eye className="mr-2 h-4 w-4" />
-										Publish Results
-									</Button>
-								</div>
-							</div>
-						)}
-
-						{results.isPublished && (
-							<div className="flex items-start gap-4 rounded-lg border border-green-200 bg-green-50 p-4">
-								<Eye className="mt-0.5 h-5 w-5 text-green-600" />
-								<div className="flex-1">
-									<h4 className="font-semibold text-green-900">
-										Results Published
-									</h4>
-									<p className="mt-1 text-sm text-green-700">
-										Results are now public and visible to all voters. You can
-										unpublish if needed.
-									</p>
-									<Button
-										variant="destructive"
-										className="mt-3"
-										onClick={() => setUnpublishDialogOpen(true)}
-										disabled={unpublishMutation.isPending}
-									>
-										<EyeOff className="mr-2 h-4 w-4" />
-										Unpublish Results
-									</Button>
-								</div>
-							</div>
-						)}
-					</CardContent>
-				</Card>
-			)}
-
-			{/* Results for each ballot */}
-			<div className="space-y-6">
-				{electionEnded ? (
-					results.ballots.map((ballot) => (
-						<div key={ballot.ballotId} className="space-y-4">
-							<ResultsTable
-								ballot={ballot}
-								isAdmin={true}
-								tieBreakAction={
-									ballot.pendingTieBreak &&
-									(results.canDecideTies ? (
-										<RecordDrawDialog
-											electionId={electionId}
-											ballot={{
-												...ballot,
-												pendingTieBreak: ballot.pendingTieBreak,
-											}}
-										/>
-									) : (
-										<p className="mt-2 text-sm font-medium">
-											Only the CRO can record the draw.
-										</p>
-									))
-								}
-							/>
-							{showCharts && <ResultsChart ballot={ballot} type="bar" />}
-						</div>
-					))
+		<Page
+			title="Results"
+			description={
+				<>
+					<p>{results.electionName}</p>
+					<p>Voting closed. {turnout}</p>
+				</>
+			}
+			badges={
+				results.isPublished ? (
+					<Badge variant="success">
+						<Eye aria-hidden="true" />
+						Published
+					</Badge>
+				) : results.isFinalized ? (
+					<Badge>
+						<Lock aria-hidden="true" />
+						Finalized
+					</Badge>
 				) : (
-					<Card>
-						<CardContent className="py-12">
-							<div className="text-center">
-								<Lock className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
-								<h3 className="mb-2 text-lg font-semibold">
-									Results Locked Until Election Ends
-								</h3>
-								<p className="text-muted-foreground">
-									Detailed results will be visible after the election concludes.
-								</p>
-							</div>
-						</CardContent>
-					</Card>
+					<Badge variant="warning">Not finalized</Badge>
+				)
+			}
+			actions={
+				<>
+					<ExportMenu electionId={electionId} />
+					<NextStep electionId={electionId} results={results} />
+				</>
+			}
+		>
+			<ResultsStatus results={results} />
+			{results.ballots.length === 0 ? (
+				<Empty>This election has no ballots.</Empty>
+			) : (
+				<BallotResults electionId={electionId} results={results} />
+			)}
+		</Page>
+	);
+}
+
+/** Where the results are on the way to being public */
+function ResultsStatus({ results }: { results: Results }) {
+	if (results.isPublished) {
+		return (
+			<Alert variant="success" title="Results are public">
+				{results.publishedAt && (
+					<p>Published {formatSpokenInAppTz(results.publishedAt)}</p>
 				)}
-			</div>
+			</Alert>
+		);
+	}
+	return results.isFinalized ? (
+		<Alert title="Ready to publish">
+			<p>The results are finalized. Students see nothing until you publish.</p>
+		</Alert>
+	) : (
+		<Alert title="Check the count, then finalize it">
+			<p>
+				Once finalized, results cannot be changed. Students see nothing until
+				you publish.
+			</p>
+		</Alert>
+	);
+}
 
-			{/* Finalize Dialog */}
-			<AlertDialog
-				open={finalizeDialogOpen}
-				onOpenChange={setFinalizeDialogOpen}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Finalize Results?</AlertDialogTitle>
-						<AlertDialogDescription>
-							This will lock the results and prevent any further changes. This
-							action cannot be undone. Make sure you have reviewed all results
-							carefully before proceeding.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							onClick={() => finalizeMutation.mutate({ electionId })}
-							disabled={finalizeMutation.isPending}
-						>
-							{finalizeMutation.isPending
-								? "Finalizing..."
-								: "Finalize Results"}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+/** Finalize, then publish. Published results can be taken down again. */
+function NextStep({
+	electionId,
+	results,
+}: {
+	electionId: string;
+	results: Results;
+}) {
+	const utils = api.useUtils();
+	const done = (message: string) => async () => {
+		await utils.results.getElectionResults.invalidate({ electionId });
+		toast.success(message);
+	};
+	const finalize = api.results.finalizeResults.useMutation({
+		onSuccess: done("Results finalized"),
+	});
+	const publish = api.results.publishResults.useMutation({
+		onSuccess: done("Results published"),
+	});
+	const unpublish = api.results.unpublishResults.useMutation({
+		onSuccess: done("Results unpublished"),
+	});
 
-			{/* Publish Dialog */}
-			<AlertDialog open={publishDialogOpen} onOpenChange={setPublishDialogOpen}>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Publish Results?</AlertDialogTitle>
-						<AlertDialogDescription>
-							This will make the results visible to the public. All voters will
-							be able to see the election outcomes. You can unpublish later if
-							needed.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							onClick={() => publishMutation.mutate({ electionId })}
-							disabled={publishMutation.isPending}
-						>
-							{publishMutation.isPending ? "Publishing..." : "Publish Results"}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+	if (!results.isFinalized) {
+		return (
+			<ConfirmDialog
+				key="finalize"
+				trigger={
+					<Button>
+						<Lock aria-hidden="true" />
+						Finalize results
+					</Button>
+				}
+				title="Finalize results?"
+				description="This will lock the results and prevent any further changes. This action cannot be undone. Make sure you have reviewed all results carefully before proceeding."
+				confirmLabel="Finalize results"
+				onConfirm={() => finalize.mutateAsync({ electionId })}
+			/>
+		);
+	}
+	return results.isPublished ? (
+		<ConfirmDialog
+			key="unpublish"
+			trigger={<Button variant="outline">Unpublish results</Button>}
+			title="Unpublish results?"
+			description="This will hide the results from public view. Only admins will be able to see the results. You can publish them again later."
+			confirmLabel="Unpublish results"
+			destructive
+			onConfirm={() => unpublish.mutateAsync({ electionId })}
+		/>
+	) : (
+		<ConfirmDialog
+			key="publish"
+			trigger={
+				<Button>
+					<Eye aria-hidden="true" />
+					Publish results
+				</Button>
+			}
+			title="Publish results?"
+			description="This will make the results visible to the public. All voters will be able to see the election outcomes. You can unpublish later if needed."
+			confirmLabel="Publish results"
+			onConfirm={() => publish.mutateAsync({ electionId })}
+		/>
+	);
+}
 
-			{/* Unpublish Dialog */}
-			<AlertDialog
-				open={unpublishDialogOpen}
-				onOpenChange={setUnpublishDialogOpen}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Unpublish Results?</AlertDialogTitle>
-						<AlertDialogDescription>
-							This will hide the results from public view. Only admins will be
-							able to see the results. You can publish them again later.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							onClick={() => unpublishMutation.mutate({ electionId })}
-							disabled={unpublishMutation.isPending}
-							className="bg-destructive text-destructive-foreground hover:bg-destructive-hover"
-						>
-							{unpublishMutation.isPending
-								? "Unpublishing..."
-								: "Unpublish Results"}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
-		</div>
+function ExportMenu({ electionId }: { electionId: string }) {
+	const { client } = api.useUtils();
+	const input = { electionId };
+
+	const save = async (
+		load: () => Promise<{ content: string; filename: string; type?: string }>,
+	) => {
+		try {
+			const { content, filename, type } = await load();
+			downloadText(content, filename, type);
+		} catch (error) {
+			toast.error("Couldn't export the results", {
+				description: error instanceof Error ? error.message : undefined,
+			});
+		}
+	};
+
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger asChild>
+				<Button variant="outline">
+					<Download aria-hidden="true" />
+					Export
+				</Button>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="end">
+				<DropdownMenuItem
+					onSelect={() =>
+						save(async () => {
+							const { csv, filename } =
+								await client.results.exportResultsCSV.query(input);
+							return { content: csv, filename, type: "text/csv" };
+						})
+					}
+				>
+					Spreadsheet (CSV)
+				</DropdownMenuItem>
+				<DropdownMenuItem
+					onSelect={() =>
+						save(async () => {
+							const { json, filename } =
+								await client.results.exportResultsJSON.query(input);
+							return { content: json, filename, type: "application/json" };
+						})
+					}
+				>
+					Data (JSON)
+				</DropdownMenuItem>
+				<DropdownMenuItem
+					onSelect={() =>
+						save(async () => {
+							const { report, filename } =
+								await client.results.generateSummaryReport.query(input);
+							return { content: report, filename };
+						})
+					}
+				>
+					Summary report
+				</DropdownMenuItem>
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
+/** A list of ballots beside the result of the chosen one */
+function BallotResults({
+	electionId,
+	results,
+}: {
+	electionId: string;
+	results: Results;
+}) {
+	const [selectedId, setSelectedId] = useState<string>();
+	const selected =
+		results.ballots.find((b) => b.ballotId === selectedId) ??
+		results.ballots[0];
+
+	return (
+		<Columns
+			asideFirst
+			aside={
+				<nav aria-label="Ballots">
+					<Card className="gap-1 p-2 sm:p-2">
+						{results.ballots.map((ballot) => (
+							<BallotButton
+								key={ballot.ballotId}
+								ballot={ballot}
+								selected={ballot === selected}
+								onClick={() => setSelectedId(ballot.ballotId)}
+							/>
+						))}
+					</Card>
+				</nav>
+			}
+		>
+			{selected && (
+				<ResultsTable
+					ballot={selected}
+					isAdmin
+					showCharts
+					tieBreakAction={
+						selected.pendingTieBreak &&
+						(results.canDecideTies ? (
+							<RecordDrawDialog
+								key={selected.ballotId}
+								electionId={electionId}
+								ballot={{
+									...selected,
+									pendingTieBreak: selected.pendingTieBreak,
+								}}
+							/>
+						) : (
+							<p className="font-semibold">Only the CRO can record the draw.</p>
+						))
+					}
+				/>
+			)}
+		</Columns>
+	);
+}
+
+function BallotButton({
+	ballot,
+	selected,
+	onClick,
+}: {
+	ballot: BallotResult;
+	selected: boolean;
+	onClick: () => void;
+}) {
+	return (
+		<button
+			type="button"
+			aria-current={selected}
+			onClick={onClick}
+			className={cn(
+				"min-h-11 rounded-md border-l-4 px-3 py-2 text-left",
+				selected
+					? "border-primary bg-accent"
+					: "border-transparent hover:bg-muted",
+			)}
+		>
+			<span className="block font-semibold">{ballot.ballotTitle}</span>
+			<span className="block text-muted-foreground">
+				{describeOutcome(ballot)}
+			</span>
+		</button>
 	);
 }

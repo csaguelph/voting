@@ -2,6 +2,7 @@
 
 import type { KeyboardEvent, Ref } from "react";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { REPORT_DETAILS_MAX, REPORT_REASONS } from "@/lib/reports";
 import { cn } from "@/lib/utils";
@@ -49,9 +50,9 @@ export function ReportFields({
 
 	return (
 		<div className="space-y-4">
-			<div className="space-y-2">
+			<div className="space-y-1.5">
 				<Label htmlFor={reasonId}>What happened?</Label>
-				<select
+				<NativeSelect
 					ref={reasonRef}
 					id={reasonId}
 					name="reason"
@@ -59,21 +60,20 @@ export function ReportFields({
 					onChange={(e) => onChange({ ...value, reason: e.target.value })}
 					aria-invalid={errorId("reason") ? true : undefined}
 					aria-describedby={errorId("reason")}
-					className="border-input text-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive h-11 w-full min-w-0 rounded-md border bg-white px-3 text-base shadow-xs outline-none focus-visible:ring-[3px]"
 				>
 					<option value="" disabled>
-						Choose one…
+						Choose one
 					</option>
 					{REPORT_REASONS.map((r) => (
 						<option key={r.value} value={r.value}>
 							{r.label}
 						</option>
 					))}
-				</select>
+				</NativeSelect>
 				{errorId("reason") && (
 					<p
 						id={errorId("reason")}
-						className="text-destructive text-sm"
+						className="font-medium text-destructive"
 						aria-live="polite"
 					>
 						{error?.message}
@@ -81,12 +81,12 @@ export function ReportFields({
 				)}
 			</div>
 
-			<div className="space-y-2">
+			<div className="space-y-1.5">
 				<div className="flex items-baseline justify-between gap-2">
 					<Label htmlFor={detailsId}>
 						Tell the CRO more
 						{detailsOptional && (
-							<span className="text-muted-foreground font-normal">
+							<span className="font-normal text-muted-foreground">
 								{" "}
 								(optional)
 							</span>
@@ -94,7 +94,7 @@ export function ReportFields({
 					</Label>
 					<span
 						className={cn(
-							"text-muted-foreground text-xs tabular-nums",
+							"text-sm text-muted-foreground tabular-nums",
 							length > REPORT_DETAILS_MAX && "text-destructive",
 						)}
 						aria-hidden="true"
@@ -111,15 +111,14 @@ export function ReportFields({
 					value={value.details}
 					onChange={(e) => onChange({ ...value, details: e.target.value })}
 					onKeyDown={submitOnModEnter}
-					placeholder="Who was involved, and when…"
+					placeholder="Who was involved, and when"
 					aria-invalid={errorId("details") ? true : undefined}
 					aria-describedby={errorId("details")}
-					className="min-h-20 text-base md:text-base"
 				/>
 				{errorId("details") && (
 					<p
 						id={errorId("details")}
-						className="text-destructive text-sm"
+						className="font-medium text-destructive"
 						aria-live="polite"
 					>
 						{error?.message}

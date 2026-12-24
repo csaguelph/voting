@@ -1,216 +1,124 @@
 "use client";
 
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
+	Dialog,
 	DialogContent,
 	DialogDescription,
+	DialogFooter,
 	DialogHeader,
 	DialogTitle,
+	DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { LabelledField } from "@/components/ui/labelled-field";
 import { Textarea } from "@/components/ui/textarea";
-import {
-	formatDateForInput,
-	formatTimeForInput,
-	parseLocalDateTimeInAppTz,
-} from "@/lib/datetime";
+import { parseLocalDateTimeInAppTz } from "@/lib/datetime";
+import { api } from "@/trpc/react";
 
-interface ElectionFormProps {
-	mode: "create" | "edit";
-	election?: {
-		id: string;
-		name: string;
-		description: string | null;
-		startTime: Date;
-		endTime: Date;
-		isActive: boolean;
-	};
-	onSubmit: (data: {
-		name: string;
-		description?: string;
-		startTime: Date;
-		endTime: Date;
-		isActive?: boolean;
-	}) => void;
-	onCancel: () => void;
-	isSubmitting?: boolean;
-	onFormChangeRef?: (markChanged: () => void) => void;
+/** The "Create election" button and the dialog it opens */
+export function CreateElectionDialog() {
+	const [open, setOpen] = useState(false);
+	return (
+		<Dialog open={open} onOpenChange={setOpen}>
+			<DialogTrigger asChild>
+				<Button>Create election</Button>
+			</DialogTrigger>
+			<DialogContent>
+				<ElectionForm onDone={() => setOpen(false)} />
+			</DialogContent>
+		</Dialog>
+	);
 }
 
-export function ElectionForm({
-	mode,
-	election,
-	onSubmit,
-	onCancel,
-	isSubmitting = false,
-	onFormChangeRef,
-}: ElectionFormProps) {
-	const [_hasChanges, setHasChanges] = useState(false);
-	const [name, setName] = useState(election?.name ?? "");
-	const [description, setDescription] = useState(election?.description ?? "");
-
-	const [startDate, setStartDate] = useState(
-		election?.startTime ? formatDateForInput(election.startTime) : "",
-	);
-	const [startTime, setStartTime] = useState(
-		election?.startTime ? formatTimeForInput(election.startTime) : "",
-	);
-	const [endDate, setEndDate] = useState(
-		election?.endTime ? formatDateForInput(election.endTime) : "",
-	);
-	const [endTime, setEndTime] = useState(
-		election?.endTime ? formatTimeForInput(election.endTime) : "",
-	);
-
-	// Track form changes
-	const markAsChanged = useCallback(() => {
-		setHasChanges(true);
-	}, []);
-
-	// Expose markAsChanged to parent component
-	useEffect(() => {
-		onFormChangeRef?.(markAsChanged);
-	}, [markAsChanged, onFormChangeRef]);
+function ElectionForm({ onDone }: { onDone: () => void }) {
+	const utils = api.useUtils();
+	const create = api.admin.createElection.useMutation({
+		onSuccess: async () => {
+			await utils.admin.getAllElections.invalidate();
+			onDone();
+		},
+	});
 
 	const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
-
-		const startDateTime = parseLocalDateTimeInAppTz(startDate, startTime);
-		const endDateTime = parseLocalDateTimeInAppTz(endDate, endTime);
-
-		onSubmit({
-			name,
-			description: description || undefined,
-			startTime: startDateTime,
-			endTime: endDateTime,
+		const data = new FormData(e.currentTarget);
+		const value = (name: string) => String(data.get(name) ?? "").trim();
+		create.mutate({
+			name: value("name"),
+			description: value("description") || undefined,
+			startTime: parseLocalDateTimeInAppTz(
+				value("startDate"),
+				value("startTime"),
+			),
+			endTime: parseLocalDateTimeInAppTz(value("endDate"), value("endTime")),
 		});
-
-		setHasChanges(false);
 	};
 
-	const isValid = name.trim() && startDate && startTime && endDate && endTime;
-
 	return (
-		<DialogContent className="sm:max-w-[500px]">
+		<form onSubmit={handleSubmit} className="space-y-4">
 			<DialogHeader>
-				<DialogTitle>
-					{mode === "create" ? "Create New Election" : "Edit Election"}
-				</DialogTitle>
+				<DialogTitle>Create new election</DialogTitle>
 				<DialogDescription>
-					{mode === "create"
-						? "Set up a new election with dates and description."
-						: "Update election details and dates."}
+					Times are in Toronto time. You add ballots and voters next.
 				</DialogDescription>
 			</DialogHeader>
-			<form onSubmit={handleSubmit}>
-				<div className="space-y-4 py-4">
-					<div>
-						<Label htmlFor="name">Election Name *</Label>
-						<Input
-							id="name"
-							value={name}
-							onChange={(e) => {
-								setName(e.target.value);
-								markAsChanged();
-							}}
-							placeholder="2025 CSA General Election"
-							disabled={isSubmitting}
-						/>
-					</div>
-					<div>
-						<Label htmlFor="description">Description</Label>
-						<Textarea
-							id="description"
-							value={description}
-							onChange={(e) => {
-								setDescription(e.target.value);
-								markAsChanged();
-							}}
-							placeholder="Annual election for CSA executive and director positions"
-							rows={3}
-							disabled={isSubmitting}
-						/>
-					</div>
-					<div className="grid gap-4 sm:grid-cols-2">
-						<div>
-							<Label htmlFor="startDate">Start Date *</Label>
-							<Input
-								id="startDate"
-								type="date"
-								value={startDate}
-								onChange={(e) => {
-									setStartDate(e.target.value);
-									markAsChanged();
-								}}
-								disabled={isSubmitting}
-							/>
-						</div>
-						<div>
-							<Label htmlFor="startTime">Start Time *</Label>
-							<Input
-								id="startTime"
-								type="time"
-								value={startTime}
-								onChange={(e) => {
-									setStartTime(e.target.value);
-									markAsChanged();
-								}}
-								disabled={isSubmitting}
-							/>
-						</div>
-					</div>
-					<div className="grid gap-4 sm:grid-cols-2">
-						<div>
-							<Label htmlFor="endDate">End Date *</Label>
-							<Input
-								id="endDate"
-								type="date"
-								value={endDate}
-								onChange={(e) => {
-									setEndDate(e.target.value);
-									markAsChanged();
-								}}
-								disabled={isSubmitting}
-							/>
-						</div>
-						<div>
-							<Label htmlFor="endTime">End Time *</Label>
-							<Input
-								id="endTime"
-								type="time"
-								value={endTime}
-								onChange={(e) => {
-									setEndTime(e.target.value);
-									markAsChanged();
-								}}
-								disabled={isSubmitting}
-							/>
-						</div>
-					</div>
-				</div>
-				<div className="flex justify-end gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						onClick={onCancel}
-						disabled={isSubmitting}
-					>
-						Cancel
-					</Button>
-					<Button type="submit" disabled={!isValid || isSubmitting}>
-						{isSubmitting
-							? mode === "create"
-								? "Creating..."
-								: "Saving..."
-							: mode === "create"
-								? "Create Election"
-								: "Save Changes"}
-					</Button>
-				</div>
-			</form>
-		</DialogContent>
+			<LabelledField label="Election name">
+				{(control) => (
+					<Input
+						{...control}
+						name="name"
+						placeholder="2027 CSA General Election"
+						required
+					/>
+				)}
+			</LabelledField>
+			<LabelledField label="Description (optional)">
+				{(control) => <Textarea {...control} name="description" />}
+			</LabelledField>
+			<div className="grid gap-4 sm:grid-cols-2">
+				<LabelledField label="Start date">
+					{(control) => (
+						<Input {...control} name="startDate" type="date" required />
+					)}
+				</LabelledField>
+				<LabelledField label="Start time">
+					{(control) => (
+						<Input {...control} name="startTime" type="time" required />
+					)}
+				</LabelledField>
+				<LabelledField label="End date">
+					{(control) => (
+						<Input {...control} name="endDate" type="date" required />
+					)}
+				</LabelledField>
+				<LabelledField label="End time">
+					{(control) => (
+						<Input {...control} name="endTime" type="time" required />
+					)}
+				</LabelledField>
+			</div>
+			{create.error && (
+				<Alert variant="destructive" role="alert">
+					<p>{create.error.message}</p>
+				</Alert>
+			)}
+			<DialogFooter>
+				<Button
+					type="button"
+					variant="outline"
+					onClick={onDone}
+					disabled={create.isPending}
+				>
+					Cancel
+				</Button>
+				<Button type="submit" disabled={create.isPending}>
+					{create.isPending ? "Creating…" : "Create election"}
+				</Button>
+			</DialogFooter>
+		</form>
 	);
 }

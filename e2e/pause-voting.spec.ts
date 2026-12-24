@@ -26,14 +26,14 @@ test("an admin pauses voting, and students can't vote until it resumes", async (
 
 	// Pause from the election's admin page
 	await page.goto(`/admin/${election.id}`);
-	await page.getByRole("button", { name: "Pause Voting" }).click();
+	await page.getByRole("button", { name: "Pause voting" }).click();
 	const pauseDialog = page.getByRole("alertdialog", { name: "Pause voting?" });
 	await expectNoAxeViolations(page);
-	await pauseDialog.getByRole("button", { name: "Pause Voting" }).click();
+	await pauseDialog.getByRole("button", { name: "Pause voting" }).click();
 	await expect(pauseDialog).toBeHidden();
-	await expect(page.getByText("Voting Paused", { exact: true })).toBeVisible();
+	await expect(page.getByText("Voting paused", { exact: true })).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Resume Voting" }),
+		page.getByRole("button", { name: "Resume voting" }),
 	).toBeVisible();
 	expect(
 		(await db.election.findUniqueOrThrow({ where: { id: election.id } }))
@@ -46,22 +46,22 @@ test("an admin pauses voting, and students can't vote until it resumes", async (
 		student.getByText("Voting is paused. Please check back later."),
 	).toBeVisible();
 	await expect(
-		student.getByRole("link", { name: "Cast Your Vote" }),
+		student.getByRole("link", { name: /^Get my ballot/ }),
 	).toHaveCount(0);
 	await student.goto(`/vote/${election.id}`);
 	await expect(
-		student.getByRole("heading", { name: "Voting Paused" }),
+		student.getByRole("heading", { name: "Voting is paused" }),
 	).toBeVisible();
 
 	// Resume, and the student can vote
-	await page.getByRole("button", { name: "Resume Voting" }).click();
+	await page.getByRole("button", { name: "Resume voting" }).click();
 	const resumeDialog = page.getByRole("alertdialog", {
 		name: "Resume voting?",
 	});
-	await resumeDialog.getByRole("button", { name: "Resume Voting" }).click();
+	await resumeDialog.getByRole("button", { name: "Resume voting" }).click();
 	await expect(resumeDialog).toBeHidden();
 	await expect(
-		page.getByRole("button", { name: "Pause Voting" }),
+		page.getByRole("button", { name: "Pause voting" }),
 	).toBeVisible();
 
 	await student.reload();

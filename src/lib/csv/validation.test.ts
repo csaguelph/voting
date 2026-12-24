@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
 	type CSVRow,
 	checkDuplicates,
-	getValidationSummary,
 	validateCSVData,
 	validateHeaders,
 	validateRow,
@@ -155,32 +154,5 @@ describe("validateCSVData", () => {
 			warnings: [],
 			rowCount: 1,
 		});
-	});
-});
-
-describe("getValidationSummary", () => {
-	it("summarises a valid result", () => {
-		expect(
-			getValidationSummary(
-				validateCSVData([
-					row(),
-					row({ studentId: "7654321", email: "b@uoguelph.ca" }),
-				]),
-			),
-		).toBe("✅ All 2 rows are valid");
-	});
-
-	it("groups error counts by field", () => {
-		const result = validateCSVData([
-			row({ studentId: "1", email: "bad" }),
-			row({ studentId: "2", email: "b@uoguelph.ca" }),
-		]);
-		expect(getValidationSummary(result)).toBe(
-			[
-				"❌ Found 3 errors in 2 rows:",
-				"  - studentId: 2 errors",
-				"  - email: 1 errors",
-			].join("\n"),
-		);
 	});
 });

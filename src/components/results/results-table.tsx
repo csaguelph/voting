@@ -1,7 +1,10 @@
-import { AlertCircle, CheckCircle2, XCircle } from "lucide-react";
+import { Check, CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
+import { CandidateStatusBadge } from "@/components/candidate-status-badge";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Bars } from "@/components/ui/bars";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Table,
 	TableBody,
@@ -10,104 +13,252 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { collegeName } from "@/lib/constants/colleges";
+import { formatCount, formatPercent, percentOf, plural } from "@/lib/format";
 import type {
 	BallotResult,
 	CandidateResult,
 	ReferendumResult,
 } from "@/lib/results/calculator";
 import { describeTieBreaks } from "@/lib/results/formatter";
-import { cn } from "@/lib/utils";
-import { WinnerBadge } from "./winner-badge";
 
-interface ResultsTableProps {
+/**
+ * One ballot's result. Below quorum the public sees only that quorum wasn't
+ * met; staff see the counts too.
+ */
+export function ResultsTable({
+	ballot,
+	isAdmin = false,
+	showCharts = false,
+	tieBreakAction,
+}: {
 	ballot: BallotResult;
 	isAdmin?: boolean;
+	showCharts?: boolean;
 	/** Shown in the pending-tie notice, e.g. the CRO's "record draw" button */
 	tieBreakAction?: ReactNode;
+}) {
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle>{ballot.ballotTitle}</CardTitle>
+				{ballot.hasReachedQuorum ? (
+					<Badge variant="success">
+						<Check aria-hidden="true" />
+						Quorum reached
+					</Badge>
+				) : (
+					<Badge variant="warning">
+						<CircleAlert aria-hidden="true" />
+						Quorum not met
+					</Badge>
+				)}
+			</CardHeader>
+			<Turnout ballot={ballot} />
+			{!ballot.hasReachedQuorum && isAdmin && (
+				<Alert title="Only staff can see these counts">
+					<p>The public will only see that quorum was not met.</p>
+				</Alert>
+			)}
+			{(ballot.hasReachedQuorum || isAdmin) &&
+				(ballot.referendum ? (
+					<ReferendumResults referendum={ballot.referendum} />
+				) : ballot.candidates ? (
+					<>
+						<CandidateResults ballot={ballot} candidates={ballot.candidates} />
+						{showCharts && (
+							<CandidateBars ballot={ballot} candidates={ballot.candidates} />
+						)}
+						<TieBreakNotes ballot={ballot} action={tieBreakAction} />
+					</>
+				) : (
+					<p className="text-muted-foreground">No results available</p>
+				))}
+		</Card>
+	);
+}
+
+function Turnout({ ballot }: { ballot: BallotResult }) {
+	const { eligibleVoters, participatedCount, quorumThreshold } = ballot;
+	const voters = ballot.college
+		? `${collegeName(ballot.college)} students`
+		: "students";
+	if (eligibleVoters === 0) {
+		return (
+			<p className="text-muted-foreground">
+				No eligible voters, so quorum does not apply.
+			</p>
+		);
+	}
+	return (
+		<p className="text-muted-foreground tabular-nums">
+			{formatCount(participatedCount)} of {formatCount(eligibleVoters)} {voters}{" "}
+			voted ({formatPercent(percentOf(participatedCount, eligibleVoters))}).
+			Quorum is {ballot.quorumPercentage}%, or{" "}
+			{plural(quorumThreshold, "student")}.
+		</p>
+	);
 }
 
 function ReferendumResults({ referendum }: { referendum: ReferendumResult }) {
 	return (
-		<div className="space-y-4">
-			<div className="grid grid-cols-2 gap-4">
-				{/* YES votes */}
-				<Card
-					className={
-						referendum.passed && !referendum.isTied ? "border-green-500" : ""
-					}
-				>
-					<CardHeader className="pb-3">
-						<CardTitle className="flex items-center gap-2 text-lg">
-							<CheckCircle2 className="h-5 w-5 text-green-600" />
-							YES
-							{referendum.passed && !referendum.isTied && (
-								<Badge variant="default" className="ml-auto bg-green-700">
-									Passed
-								</Badge>
-							)}
-						</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<div className="space-y-2">
-							<div className="text-3xl font-bold">{referendum.yes}</div>
-							<div className="text-muted-foreground text-sm">
-								{referendum.yesPercentage.toFixed(1)}% of votes
-							</div>
-							<div className="bg-muted h-2 w-full rounded-full">
-								<div
-									className="h-full rounded-full bg-green-600"
-									style={{ width: `${referendum.yesPercentage}%` }}
-								/>
-							</div>
-						</div>
-					</CardContent>
-				</Card>
-
-				{/* NO votes */}
-				<Card
-					className={
-						!referendum.passed && !referendum.isTied ? "border-red-500" : ""
-					}
-				>
-					<CardHeader className="pb-3">
-						<CardTitle className="flex items-center gap-2 text-lg">
-							<XCircle className="h-5 w-5 text-red-600" />
-							NO
-							{!referendum.passed && !referendum.isTied && (
-								<Badge variant="secondary" className="ml-auto">
-									Defeated
-								</Badge>
-							)}
-						</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<div className="space-y-2">
-							<div className="text-3xl font-bold">{referendum.no}</div>
-							<div className="text-muted-foreground text-sm">
-								{referendum.noPercentage.toFixed(1)}% of votes
-							</div>
-							<div className="bg-muted h-2 w-full rounded-full">
-								<div
-									className="h-full rounded-full bg-red-600"
-									style={{ width: `${referendum.noPercentage}%` }}
-								/>
-							</div>
-						</div>
-					</CardContent>
-				</Card>
-			</div>
-
-			{referendum.isTied && (
-				<div className="rounded-lg border border-yellow-500 bg-yellow-50 p-4 text-center">
-					<Badge variant="destructive" className="mb-2">
-						Tied Result
-					</Badge>
-					<p className="text-muted-foreground text-sm">
-						This referendum resulted in a tie and requires manual review.
-					</p>
-				</div>
+		<>
+			{referendum.isTied ? (
+				<Alert variant="warning" title="Tied result">
+					<p>This referendum resulted in a tie and requires manual review.</p>
+				</Alert>
+			) : (
+				<Badge variant={referendum.passed ? "success" : "destructive"}>
+					{referendum.passed ? "Passed" : "Defeated"}
+				</Badge>
 			)}
-		</div>
+			<Bars
+				max={referendum.yes + referendum.no}
+				items={[
+					{
+						id: "yes",
+						label: "Yes",
+						value: referendum.yes,
+						text: `${formatCount(referendum.yes)} (${formatPercent(referendum.yesPercentage)})`,
+					},
+					{
+						id: "no",
+						label: "No",
+						value: referendum.no,
+						text: `${formatCount(referendum.no)} (${formatPercent(referendum.noPercentage)})`,
+					},
+				]}
+			/>
+		</>
+	);
+}
+
+/** Seats are filled by points when a ballot has more than one */
+const usesPoints = (ballot: BallotResult) =>
+	ballot.seatsAvailable > 1 &&
+	(ballot.candidates ?? []).some((c) => c.score !== undefined);
+
+const isRunning = (candidate: CandidateResult) =>
+	!candidate.status || candidate.status === "ACTIVE";
+
+function CandidateResults({
+	ballot,
+	candidates,
+}: {
+	ballot: BallotResult;
+	candidates: CandidateResult[];
+}) {
+	const points = usesPoints(ballot);
+	const runningCount = candidates.filter(isRunning).length;
+	const rounds = ballot.rankedChoiceDetails?.rounds ?? [];
+	const countLabel = points
+		? "Points"
+		: rounds.length > 1
+			? "First choices"
+			: "Votes";
+	// The first round is already shown as first choices
+	const laterRounds = rounds.slice(1);
+
+	return (
+		<>
+			<Table caption={`${ballot.ballotTitle} results`}>
+				<TableHeader>
+					<TableRow>
+						<TableHead>Candidate</TableHead>
+						<TableHead numeric>{countLabel}</TableHead>
+						<TableHead numeric>Percentage</TableHead>
+						{laterRounds.map(({ round }) => (
+							<TableHead key={round} numeric>
+								Round {round}
+							</TableHead>
+						))}
+						<TableHead>Result</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{candidates.map((candidate) => {
+						const running = isRunning(candidate);
+						return (
+							<TableRow key={candidate.candidateId}>
+								<TableHead scope="row">{candidate.name}</TableHead>
+								<TableCell numeric label={countLabel}>
+									{running
+										? formatCount(
+												points ? (candidate.score ?? 0) : candidate.votes,
+											)
+										: "Not counted"}
+								</TableCell>
+								<TableCell numeric label="Percentage">
+									{running
+										? formatPercent(candidate.percentage)
+										: "Not counted"}
+								</TableCell>
+								{laterRounds.map(({ round, voteCounts }) => {
+									const count = voteCounts[candidate.candidateId];
+									return (
+										<TableCell key={round} numeric label={`Round ${round}`}>
+											{count === undefined ? "Out" : formatCount(count)}
+										</TableCell>
+									);
+								})}
+								<TableCell>
+									<CandidateOutcome candidate={candidate} />
+								</TableCell>
+							</TableRow>
+						);
+					})}
+				</TableBody>
+			</Table>
+			{points && (
+				<p className="text-muted-foreground">
+					{ballot.seatsAvailable} seats available. A 1st choice is worth{" "}
+					{plural(runningCount, "point")}, and each choice after it one point
+					less.
+				</p>
+			)}
+		</>
+	);
+}
+
+function CandidateOutcome({ candidate }: { candidate: CandidateResult }) {
+	if (!isRunning(candidate)) {
+		return <CandidateStatusBadge status={candidate.status} />;
+	}
+	if (candidate.isTied) return <Badge variant="warning">Tied</Badge>;
+	return candidate.isWinner ? (
+		<Badge variant="success">
+			<Check aria-hidden="true" />
+			Winner
+		</Badge>
+	) : null;
+}
+
+function CandidateBars({
+	ballot,
+	candidates,
+}: {
+	ballot: BallotResult;
+	candidates: CandidateResult[];
+}) {
+	const points = usesPoints(ballot);
+	return (
+		<section
+			aria-label={`${ballot.ballotTitle} chart`}
+			className="space-y-3 border-t pt-4"
+		>
+			<h3 className="font-semibold">{points ? "Points" : "First choices"}</h3>
+			<Bars
+				items={candidates.filter(isRunning).map((candidate) => {
+					const value = points ? (candidate.score ?? 0) : candidate.votes;
+					return {
+						id: candidate.candidateId,
+						label: candidate.name,
+						value,
+						text: formatCount(value),
+					};
+				})}
+			/>
+		</section>
 	);
 }
 
@@ -120,7 +271,6 @@ function TieBreakNotes({
 }) {
 	const pending = ballot.pendingTieBreak;
 	const resolved = describeTieBreaks({ ...ballot, pendingTieBreak: undefined });
-	if (!pending && resolved.length === 0) return null;
 
 	const names = (ballot.candidates ?? [])
 		.filter((c) => pending?.candidateIds.includes(c.candidateId))
@@ -133,296 +283,27 @@ function TieBreakNotes({
 				: "for the last seat";
 
 	return (
-		<div className="space-y-3">
+		<>
 			{pending && (
-				<div
-					role="status"
-					className="rounded-lg border border-yellow-500 bg-yellow-50 p-4 dark:bg-yellow-950/30"
-				>
-					<Badge variant="destructive" className="mb-2">
-						Tie to be decided by lot
-					</Badge>
-					<p className="text-muted-foreground text-sm">
+				<Alert role="status" variant="warning" title="Tie to be decided by lot">
+					<p>
 						{names.join(", ")} are tied {where}, and no earlier count separates
 						them. Under CSA's tie-break rule the CRO decides this by lot before
 						results are finalized.
 					</p>
 					{action}
-				</div>
+				</Alert>
 			)}
 			{resolved.length > 0 && (
-				<div className="text-muted-foreground text-sm">
-					<p className="text-foreground font-medium">How ties were broken</p>
-					<ul className="mt-1 list-disc space-y-1 pl-5">
+				<div className="space-y-1">
+					<h3 className="font-semibold">How ties were broken</h3>
+					<ul className="list-disc space-y-1 pl-5 text-muted-foreground">
 						{resolved.map((line) => (
 							<li key={line}>{line}</li>
 						))}
 					</ul>
 				</div>
 			)}
-		</div>
-	);
-}
-
-function CandidateResults({
-	candidates,
-	seatsAvailable = 1,
-}: {
-	candidates: CandidateResult[];
-	seatsAvailable?: number;
-}) {
-	const isMultiSeat = seatsAvailable > 1;
-	const useScore = isMultiSeat && candidates.some((c) => c.score !== undefined);
-	const eligibleCount = candidates.filter(
-		(c) => c.status === "ACTIVE" || !c.status,
-	).length;
-	const isDisqualified = (c: CandidateResult) =>
-		c.status === "WITHDRAWN" || c.status === "DISQUALIFIED";
-
-	return (
-		<div className="space-y-4">
-			<Table>
-				<TableHeader>
-					<TableRow>
-						<TableHead>Candidate</TableHead>
-						<TableHead className="text-right">
-							{useScore ? "Score" : "Votes"}
-						</TableHead>
-						<TableHead className="text-right">Percentage</TableHead>
-						<TableHead className="text-right">Status</TableHead>
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{candidates.map((candidate) => {
-						const dq = isDisqualified(candidate);
-						return (
-							<TableRow
-								key={candidate.candidateId}
-								className={cn(
-									candidate.isWinner && "bg-muted/50",
-									dq && "text-muted-foreground",
-								)}
-							>
-								<TableCell className="font-medium">
-									<span className={dq ? "line-through" : undefined}>
-										{candidate.name}
-									</span>
-								</TableCell>
-								<TableCell className="text-right font-mono tabular-nums">
-									{dq
-										? "—"
-										: useScore
-											? (candidate.score ?? 0)
-											: candidate.votes}
-								</TableCell>
-								<TableCell className="text-right font-mono tabular-nums">
-									{dq ? "—" : `${candidate.percentage.toFixed(1)}%`}
-								</TableCell>
-								<TableCell className="text-right">
-									{dq ? (
-										<Badge
-											variant={
-												candidate.status === "DISQUALIFIED"
-													? "destructive"
-													: "secondary"
-											}
-											className="text-xs"
-										>
-											{candidate.status === "WITHDRAWN"
-												? "Withdrawn"
-												: "Disqualified"}
-										</Badge>
-									) : (
-										<WinnerBadge
-											isWinner={candidate.isWinner}
-											isTied={candidate.isTied}
-										/>
-									)}
-								</TableCell>
-							</TableRow>
-						);
-					})}
-				</TableBody>
-			</Table>
-
-			{useScore && (
-				<div className="text-muted-foreground text-center text-sm">
-					{seatsAvailable} {seatsAvailable === 1 ? "seat" : "seats"} available
-					<br />
-					<span className="text-xs">
-						Scores based on ranking position: 1st choice = {eligibleCount} pts,
-						2nd = {eligibleCount - 1} pts, etc.
-					</span>
-				</div>
-			)}
-		</div>
-	);
-}
-
-export function ResultsTable({
-	ballot,
-	isAdmin = false,
-	tieBreakAction,
-}: ResultsTableProps) {
-	// Check if quorum was met or if user is admin
-	const _showDetailedResults = ballot.hasReachedQuorum || isAdmin;
-
-	return (
-		<Card>
-			<CardHeader>
-				<div className="flex items-start justify-between gap-4">
-					<div>
-						<CardTitle>{ballot.ballotTitle}</CardTitle>
-						<div className="mt-1 flex flex-wrap gap-2">
-							<Badge variant="outline">{ballot.ballotType}</Badge>
-							{ballot.college && (
-								<Badge variant="secondary">{ballot.college}</Badge>
-							)}
-							{ballot.hasReachedQuorum ? (
-								<Badge variant="default" className="bg-green-700">
-									Quorum Reached
-								</Badge>
-							) : (
-								<Badge variant="destructive">Quorum Not Met</Badge>
-							)}
-						</div>
-						{/* Quorum: turnout-based. Turnout + % turnout (always). Bar only for admin. */}
-						{ballot.eligibleVoters > 0 &&
-							typeof ballot.participatedCount === "number" && (
-								<div className="mt-2 space-y-1">
-									<div className="text-muted-foreground text-sm">
-										Turnout:{" "}
-										<span className="text-foreground font-medium tabular-nums">
-											{ballot.participatedCount} students voted
-										</span>{" "}
-										(
-										{`${(
-											(ballot.participatedCount / ballot.eligibleVoters) * 100
-										).toFixed(1)}% turnout`}
-										){" · "}
-										Quorum: {ballot.quorumPercentage}% of eligible →{" "}
-										{ballot.quorumThreshold} required.
-									</div>
-									{/* Bar only for admin (same style as monitoring) */}
-									{isAdmin && (
-										<div className="space-y-1">
-											<div className="bg-muted relative h-6 overflow-hidden rounded-md">
-												<div
-													className={`h-full transition-all duration-300 ${
-														ballot.hasReachedQuorum
-															? "bg-green-600"
-															: "bg-primary"
-													}`}
-													style={{
-														width: `${Math.min(
-															(ballot.participatedCount /
-																ballot.eligibleVoters) *
-																100,
-															100,
-														)}%`,
-														minWidth:
-															ballot.participatedCount > 0 ? "4px" : "0",
-													}}
-												/>
-												<div
-													className="bg-destructive absolute top-0 h-full w-0.5"
-													style={{
-														left: `${Math.min(
-															(ballot.quorumThreshold / ballot.eligibleVoters) *
-																100,
-															100,
-														)}%`,
-													}}
-													title={`Quorum: ${ballot.quorumThreshold} votes (${ballot.quorumPercentage}%)`}
-												/>
-											</div>
-											<div className="text-muted-foreground flex justify-between text-xs">
-												<span>{ballot.participatedCount} voted</span>
-												<span>
-													{ballot.quorumThreshold} required ·{" "}
-													{ballot.eligibleVoters} eligible
-												</span>
-											</div>
-										</div>
-									)}
-								</div>
-							)}
-						{ballot.eligibleVoters > 0 &&
-							typeof ballot.participatedCount !== "number" && (
-								<div className="text-muted-foreground mt-2 text-sm">
-									Quorum: {ballot.quorumPercentage}% of eligible →{" "}
-									{ballot.quorumThreshold} required.
-								</div>
-							)}
-					</div>
-					<div className="shrink-0 text-right">
-						<div className="font-mono text-2xl font-bold tabular-nums">
-							{ballot.totalCountedVotes ?? ballot.totalVotes}
-						</div>
-						<div className="text-muted-foreground text-sm">total votes</div>
-					</div>
-				</div>
-			</CardHeader>
-			<CardContent>
-				{!ballot.hasReachedQuorum && !isAdmin ? (
-					<div className="space-y-4">
-						<div className="flex items-start gap-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
-							<AlertCircle className="h-5 w-5 shrink-0 text-blue-600" />
-							<div>
-								<h4 className="mb-1 font-semibold text-blue-900">
-									Quorum Not Met
-								</h4>
-								<p className="text-sm text-blue-700">
-									{ballot.eligibleVoters > 0 ? (
-										<>
-											{typeof ballot.participatedCount === "number" ? (
-												<>
-													Turnout:{" "}
-													<span className="font-medium tabular-nums">
-														{ballot.participatedCount} students voted
-													</span>
-													{` (${((ballot.participatedCount / ballot.eligibleVoters) * 100).toFixed(1)}% turnout)`}
-													{" · "}
-												</>
-											) : null}
-											Quorum is {ballot.quorumPercentage}% of eligible (
-											{ballot.quorumThreshold} votes required).
-										</>
-									) : (
-										<>No eligible voters; quorum not applicable.</>
-									)}
-								</p>
-							</div>
-						</div>
-					</div>
-				) : (
-					<>
-						{!ballot.hasReachedQuorum && isAdmin && (
-							<div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3">
-								<p className="text-sm text-blue-700">
-									<strong>Admin View:</strong> Detailed results shown below.
-									Public will only see that quorum was not met.
-								</p>
-							</div>
-						)}
-						{ballot.ballotType === "REFERENDUM" && ballot.referendum ? (
-							<ReferendumResults referendum={ballot.referendum} />
-						) : ballot.candidates ? (
-							<div className="space-y-4">
-								<CandidateResults
-									candidates={ballot.candidates}
-									seatsAvailable={ballot.seatsAvailable}
-								/>
-								<TieBreakNotes ballot={ballot} action={tieBreakAction} />
-							</div>
-						) : (
-							<div className="text-muted-foreground py-8 text-center">
-								No results available
-							</div>
-						)}
-					</>
-				)}
-			</CardContent>
-		</Card>
+		</>
 	);
 }

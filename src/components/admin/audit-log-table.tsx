@@ -1,5 +1,3 @@
-"use client";
-
 import { Badge } from "@/components/ui/badge";
 import {
 	Table,
@@ -15,116 +13,68 @@ import type { RouterOutputs } from "@/trpc/react";
 
 type AuditLog = RouterOutputs["audit"]["getAuditLogs"]["logs"][number];
 
-interface AuditLogTableProps {
-	logs: AuditLog[];
-}
-
-function getCategoryColor(
-	category: string,
-): "default" | "secondary" | "destructive" | "outline" {
-	switch (category) {
-		case "election":
-			return "default";
-		case "voter":
-			return "secondary";
-		case "ballot":
-			return "outline";
-		case "results":
-			return "default";
-		case "auth":
-			return "secondary";
-		default:
-			return "outline";
-	}
-}
-
-export function AuditLogTable({ logs }: AuditLogTableProps) {
-	if (logs.length === 0) {
-		return (
-			<div className="text-muted-foreground py-12 text-center">
-				No audit logs found for the selected filters.
-			</div>
-		);
-	}
-
+/** What was done, by whom and when, with the raw details on request */
+export function AuditLogTable({ logs }: { logs: AuditLog[] }) {
 	return (
-		<div className="rounded-md border">
-			<Table>
-				<TableHeader>
-					<TableRow>
-						<TableHead>Timestamp</TableHead>
-						<TableHead>Election</TableHead>
-						<TableHead>Action</TableHead>
-						<TableHead>Category</TableHead>
-						<TableHead>User</TableHead>
-						<TableHead>Details</TableHead>
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{logs.map((log) => {
-						const details = log.details as Record<string, unknown>;
-						const actor = getAuditActor(details);
-						return (
-							<TableRow key={log.id}>
-								<TableCell className="font-mono text-sm">
-									{formatInAppTz(new Date(log.timestamp), {
-										year: "numeric",
-										month: "short",
-										day: "numeric",
-										hour: "2-digit",
-										minute: "2-digit",
-									})}
-								</TableCell>
-								<TableCell>
-									{log.election ? (
-										<>
-											{log.election.name}
-											{log.election.deletedAt && (
-												<span className="text-muted-foreground">
-													{" "}
-													(deleted)
-												</span>
-											)}
-										</>
-									) : (
-										<span className="text-muted-foreground">—</span>
-									)}
-								</TableCell>
-								<TableCell className="font-medium">{log.displayName}</TableCell>
-								<TableCell>
-									<Badge variant={getCategoryColor(log.category)}>
-										{log.category}
-									</Badge>
-								</TableCell>
-								<TableCell>
-									{actor.email ? (
-										<div>
-											<div className="text-sm">{actor.email}</div>
-											{actor.role && (
-												<div className="text-muted-foreground text-xs">
-													{actor.role}
-												</div>
-											)}
-										</div>
-									) : (
-										<span className="text-muted-foreground">System</span>
-									)}
-								</TableCell>
-								<TableCell>
-									<details className="text-xs">
-										<summary className="text-muted-foreground hover:text-foreground cursor-pointer">
-											View details
-										</summary>
-										<pre className="bg-muted mt-2 max-w-md overflow-auto rounded p-2">
-											{JSON.stringify(details, null, 2)}
-										</pre>
-									</details>
-								</TableCell>
-							</TableRow>
-						);
-					})}
-				</TableBody>
-			</Table>
-		</div>
+		<Table caption="Audit log entries">
+			<TableHeader>
+				<TableRow>
+					<TableHead>Time</TableHead>
+					<TableHead>Action</TableHead>
+					<TableHead>Election</TableHead>
+					<TableHead>User</TableHead>
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{logs.map((log) => {
+					const details = log.details as Record<string, unknown>;
+					const actor = getAuditActor(details);
+					return (
+						<TableRow key={log.id}>
+							<TableCell className="tabular-nums">
+								{formatInAppTz(log.timestamp, {
+									month: "short",
+									day: "numeric",
+									second: undefined,
+								})}
+							</TableCell>
+							<TableCell>
+								<span className="flex flex-wrap items-center gap-2 font-semibold">
+									{log.displayName}
+									<Badge>{log.category}</Badge>
+								</span>
+								<details>
+									<summary className="inline-block py-1 text-primary underline underline-offset-4">
+										Details
+									</summary>
+									<pre className="rounded-md bg-muted p-3 text-sm break-all whitespace-pre-wrap">
+										{JSON.stringify(details, null, 2)}
+									</pre>
+								</details>
+							</TableCell>
+							<TableCell label="Election">
+								{log.election ? log.election.name : "None"}
+								{log.election?.deletedAt && " (deleted)"}
+							</TableCell>
+							<TableCell label="User">
+								{actor.email ? (
+									<>
+										<span className="break-all">{actor.email}</span>
+										{actor.role && (
+											<span className="text-muted-foreground">
+												{" "}
+												{actor.role}
+											</span>
+										)}
+									</>
+								) : (
+									"System"
+								)}
+							</TableCell>
+						</TableRow>
+					);
+				})}
+			</TableBody>
+		</Table>
 	);
 }

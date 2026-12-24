@@ -1,4 +1,6 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type { BallotType, Prisma, PrismaClient } from "@prisma/client";
+
+import { getCanonicalCollege } from "@/lib/constants/colleges";
 
 /**
  * Validation errors for voting
@@ -211,6 +213,27 @@ export async function validateBallotSelections(
 	return null;
 }
 
+/** The order of questions on the ballot: executive, director, referendum */
+export const BALLOT_ORDER = [
+	{ type: "asc" },
+	{ createdAt: "asc" },
+] satisfies Prisma.BallotOrderByWithRelationInput[];
+
+/**
+ * Whether a voter from this college votes on a ballot: director ballots are
+ * for one college only. The same rule as `getEligibleBallots`, for ballots
+ * that are already loaded.
+ */
+export function isOnVotersBallot(
+	ballot: { type: BallotType; college: string | null },
+	voterCollege: string,
+): boolean {
+	return (
+		ballot.type !== "DIRECTOR" ||
+		ballot.college === (getCanonicalCollege(voterCollege) ?? voterCollege)
+	);
+}
+
 /**
  * Get eligible ballots for a voter
  */
@@ -233,10 +256,7 @@ export async function getEligibleBallots(
 				orderBy: { createdAt: "asc" },
 			},
 		},
-		orderBy: [
-			{ type: "asc" }, // EXECUTIVE first, then DIRECTOR, then REFERENDUM
-			{ createdAt: "asc" },
-		],
+		orderBy: BALLOT_ORDER,
 	});
 
 	return ballots;

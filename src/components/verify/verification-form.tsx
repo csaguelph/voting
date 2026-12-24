@@ -1,28 +1,21 @@
 "use client";
 
-import {
-	AlertCircle,
-	CheckCircle,
-	Info,
-	Loader2,
-	Search,
-	XCircle,
-} from "lucide-react";
+import { CircleCheck, CircleX } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useState } from "react";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
-	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { LabelledField } from "@/components/ui/labelled-field";
 import { Textarea } from "@/components/ui/textarea";
 import { formatInAppTz } from "@/lib/datetime";
 import { api } from "@/trpc/react";
@@ -44,7 +37,6 @@ interface VerificationResult {
 export function VerificationForm() {
 	const [hashInput, setHashInput] = useState("");
 	const [results, setResults] = useState<VerificationResult[] | null>(null);
-	const [isSingleHash, setIsSingleHash] = useState(true);
 	const [isVerifying, setIsVerifying] = useState(false);
 	const [checkIntegrity, setCheckIntegrity] = useState(false);
 
@@ -64,7 +56,6 @@ export function VerificationForm() {
 
 		if (hashes.length === 0) return;
 
-		setIsSingleHash(hashes.length === 1);
 		setIsVerifying(true);
 
 		try {
@@ -136,234 +127,135 @@ export function VerificationForm() {
 		setResults(null);
 	};
 
-	const isLoading = isVerifying;
+	const found = results?.filter((r) => r.exists).length ?? 0;
 
 	return (
-		<div className="space-y-6">
-			{/* Input Form */}
+		<>
 			<Card>
 				<CardHeader>
-					<CardTitle>Enter Vote Hash</CardTitle>
+					<CardTitle>Enter vote hash</CardTitle>
 					<CardDescription>
 						Paste one or more vote hashes (one per line) to verify them
 					</CardDescription>
 				</CardHeader>
-				<CardContent className="space-y-4">
-					<div className="space-y-2">
-						<Label htmlFor="hash-input">Vote Hash(es)</Label>
+				<LabelledField label="Vote hash(es)">
+					{(control) => (
 						<Textarea
-							id="hash-input"
-							placeholder="Enter your vote hash here...&#10;You can paste multiple hashes, one per line"
+							{...control}
 							value={hashInput}
 							onChange={(e) => setHashInput(e.target.value)}
-							rows={6}
-							className="font-mono text-sm"
+							className="font-mono text-sm break-all"
 						/>
-						<p className="text-muted-foreground text-xs">
-							Example: a1b2c3d4e5f6g7h8...
-						</p>
-					</div>
-
-					{/* Integrity check option */}
-					<div className="bg-muted/50 space-y-3 rounded-lg border p-4">
-						<div className="flex items-center gap-2">
-							<input
-								type="checkbox"
-								id="check-integrity"
-								checked={checkIntegrity}
-								onChange={(e) => setCheckIntegrity(e.target.checked)}
-								className="h-4 w-4"
-							/>
-							<Label htmlFor="check-integrity" className="cursor-pointer">
-								Check that this is my vote and it hasn't been changed
-							</Label>
-						</div>
-						{checkIntegrity &&
-							(signedIn ? (
-								<p className="text-muted-foreground text-xs">
-									Works for one hash at a time, from your own receipt. We check
-									it against your voter record; no one else can see the result.
-								</p>
-							) : (
-								<p className="text-sm">
-									<Link
-										href="/auth/signin?callbackUrl=/verify"
-										className="font-medium underline underline-offset-4"
-									>
-										Sign in
-									</Link>{" "}
-									with your university account to check your own vote.
-								</p>
-							))}
-					</div>
-
-					<div className="flex gap-2">
+					)}
+				</LabelledField>
+				<div>
+					<label
+						htmlFor="check-integrity"
+						className="flex min-h-11 cursor-pointer items-center gap-3"
+					>
+						<Checkbox
+							id="check-integrity"
+							checked={checkIntegrity}
+							onCheckedChange={(checked) => setCheckIntegrity(checked === true)}
+						/>
+						Check that this is my vote and it hasn't been changed
+					</label>
+					{checkIntegrity &&
+						(signedIn ? (
+							<p className="text-muted-foreground">
+								Works for one hash at a time, from your own receipt. We check it
+								against your voter record; no one else can see the result.
+							</p>
+						) : (
+							<p>
+								<Link
+									href="/auth/signin?callbackUrl=/verify"
+									className="font-medium text-primary underline underline-offset-4"
+								>
+									Sign in
+								</Link>{" "}
+								with your university account to check your own vote.
+							</p>
+						))}
+				</div>
+				<div className="flex flex-wrap gap-3">
+					<Button
+						onClick={handleVerify}
+						disabled={!hashInput.trim() || isVerifying}
+					>
+						{isVerifying ? "Verifying…" : "Verify"}
+					</Button>
+					{(hashInput || results) && (
 						<Button
-							onClick={handleVerify}
-							disabled={!hashInput.trim() || isLoading}
-							className="flex-1"
+							onClick={handleClear}
+							variant="outline"
+							disabled={isVerifying}
 						>
-							{isLoading ? (
-								<>
-									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-									Verifying...
-								</>
-							) : (
-								<>
-									<Search className="mr-2 h-4 w-4" />
-									Verify
-								</>
-							)}
+							Clear
 						</Button>
-						{(hashInput || results) && (
-							<Button
-								onClick={handleClear}
-								variant="outline"
-								disabled={isLoading}
-							>
-								Clear
-							</Button>
-						)}
-					</div>
-				</CardContent>
+					)}
+				</div>
 			</Card>
 
-			{/* Results */}
 			{results && results.length > 0 && (
 				<Card>
-					<CardHeader>
-						<CardTitle>Verification Results</CardTitle>
+					<CardHeader role="status">
+						<CardTitle>Verification results</CardTitle>
 						<CardDescription>
-							{results.filter((r) => r.exists).length} of {results.length}{" "}
-							hash(es) verified
+							{found} of {results.length} hash(es) verified
 						</CardDescription>
 					</CardHeader>
-					<CardContent className="space-y-4">
-						{/* Summary for batch verification */}
-						{!isSingleHash && (
-							<div className="grid gap-4 md:grid-cols-3">
-								<div className="rounded-lg border p-4">
-									<p className="text-muted-foreground text-sm">Total Hashes</p>
-									<p className="text-2xl font-bold">{results.length}</p>
-								</div>
-								<div className="rounded-lg border p-4">
-									<p className="text-muted-foreground text-sm">Verified</p>
-									<p className="text-2xl font-bold text-green-700">
-										{results.filter((r) => r.exists).length}
+					<ul className="divide-y">
+						{results.map((result) => (
+							<li key={result.voteHash} className="space-y-2 py-4">
+								{result.exists ? (
+									<Badge variant="success">
+										<CircleCheck aria-hidden="true" />
+										Vote verified
+									</Badge>
+								) : (
+									<Badge variant="destructive">
+										<CircleX aria-hidden="true" />
+										Not found
+									</Badge>
+								)}
+								<p className="font-mono text-sm break-all">{result.voteHash}</p>
+								{result.integrity === "VERIFIED" ? (
+									<p className="font-semibold text-success">
+										Your vote, unchanged since you cast it
 									</p>
-								</div>
-								<div className="rounded-lg border p-4">
-									<p className="text-muted-foreground text-sm">Not Found</p>
-									<p className="text-2xl font-bold text-red-600">
-										{results.filter((r) => !r.exists).length}
+								) : result.integrity === "MISMATCH" ? (
+									<Alert variant="destructive">
+										<p>{result.message}</p>
+									</Alert>
+								) : result.integrity === "NOT_YOUR_VOTE" ? (
+									<p>{result.message}</p>
+								) : (
+									!result.exists && (
+										<p>
+											This hash was not found in our records. Please verify you
+											copied it correctly.
+										</p>
+									)
+								)}
+								{result.exists && result.election && result.timestamp && (
+									<p className="text-muted-foreground">
+										Election: {result.election.name}
+										<br />
+										Recorded: {formatInAppTz(new Date(result.timestamp))}
 									</p>
-								</div>
-							</div>
-						)}
-
-						{/* Individual results */}
-						<div className="space-y-3">
-							{results.map((result) => (
-								<div
-									key={result.voteHash}
-									className={`rounded-lg border p-4 ${
-										result.exists
-											? "border-green-200 bg-green-50"
-											: "border-red-200 bg-red-50"
-									}`}
-								>
-									<div className="mb-2 flex items-start justify-between gap-2">
-										<div className="flex-1">
-											<div className="mb-1 flex items-center gap-2">
-												{result.exists ? (
-													<CheckCircle className="h-5 w-5 text-green-600" />
-												) : (
-													<XCircle className="h-5 w-5 text-red-600" />
-												)}
-												<p className="font-semibold">
-													{result.exists ? "Vote Verified" : "Not Found"}
-												</p>
-											</div>
-											<p className="text-muted-foreground font-mono text-xs break-all">
-												{result.voteHash}
-											</p>
-											{/* Show integrity status if checked */}
-											{result.integrity === "VERIFIED" && (
-												<div className="mt-2 flex items-center gap-2">
-													<CheckCircle className="h-4 w-4 text-green-600" />
-													<span className="text-sm font-medium text-green-700">
-														Your vote, unchanged since you cast it
-													</span>
-												</div>
-											)}
-											{result.integrity === "NOT_YOUR_VOTE" && (
-												<div className="mt-2 flex items-start gap-2">
-													<Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-700" />
-													<span className="text-sm font-medium text-gray-800">
-														{result.message}
-													</span>
-												</div>
-											)}
-											{result.integrity === "MISMATCH" && (
-												<div className="mt-2 flex items-start gap-2">
-													<AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-													<span className="text-sm font-medium text-red-700">
-														{result.message}
-													</span>
-												</div>
-											)}
-										</div>
-										<Badge
-											variant={result.exists ? "default" : "destructive"}
-											className="shrink-0"
-										>
-											{result.exists ? "Valid" : "Invalid"}
-										</Badge>
-									</div>
-
-									{result.exists && result.election && result.timestamp && (
-										<div className="mt-3 space-y-1 border-t pt-3 text-sm">
-											<p>
-												<span className="font-medium">Election: </span>
-												<span className="text-muted-foreground">
-													{result.election.name}
-												</span>
-											</p>
-											<p>
-												<span className="font-medium">Recorded: </span>
-												<span className="text-muted-foreground">
-													{formatInAppTz(new Date(result.timestamp))}
-												</span>
-											</p>
-										</div>
-									)}
-
-									{!result.exists && (
-										<Alert className="mt-3">
-											<AlertCircle className="h-4 w-4" />
-											<AlertDescription className="text-sm">
-												{result.message ||
-													"This hash was not found in our records. Please verify you copied it correctly."}
-											</AlertDescription>
-										</Alert>
-									)}
-								</div>
-							))}
-						</div>
-
-						{/* Success message for verified votes */}
-						{results.some((r) => r.exists) && (
-							<Alert>
-								<CheckCircle className="h-4 w-4" />
-								<AlertDescription>
-									Your vote(s) were successfully recorded and will be counted in
-									the final tally. Thank you for participating in the election!
-								</AlertDescription>
-							</Alert>
-						)}
-					</CardContent>
+								)}
+							</li>
+						))}
+					</ul>
+					{found > 0 && (
+						<p>
+							Your vote(s) were successfully recorded and will be counted in the
+							final tally. Thank you for participating in the election!
+						</p>
+					)}
 				</Card>
 			)}
-		</div>
+		</>
 	);
 }

@@ -1,18 +1,17 @@
 "use client";
 
-import { AlertCircle, Check, FileText, Upload, X } from "lucide-react";
-import { type ChangeEvent, type DragEvent, useCallback, useState } from "react";
-
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
-	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
+import { LabelledField } from "@/components/ui/labelled-field";
 import {
 	Table,
 	TableBody,
@@ -21,359 +20,219 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { COLLEGES, collegeName } from "@/lib/constants/colleges";
 import {
-	formatCSVStats,
 	getCSVStats,
 	getPreviewRows,
 	type ParseResult,
 	parseCSVFromFile,
 } from "@/lib/csv/parser";
-import { getValidationSummary } from "@/lib/csv/validation";
-import { api } from "@/trpc/react";
+import { downloadText } from "@/lib/download";
+import { formatCount, plural } from "@/lib/format";
+import { api, type RouterOutputs } from "@/trpc/react";
 
-interface CSVUploadProps {
-	electionId: string;
-	onUploadComplete?: () => void;
-}
+const ERRORS_SHOWN = 20;
 
 /**
- * CSV Upload Component
- * Handles large CSV files (30,000+ rows) with:
- * - Drag and drop interface
- * - File validation and preview
- * - Progress indication
- * - Error handling
+ * Add voters from a CSV file. Every row is checked in the browser first, and
+ * nothing is saved unless they all pass. Handles 30,000+ rows.
  */
-export function CSVUpload({ electionId, onUploadComplete }: CSVUploadProps) {
-	const [file, setFile] = useState<File | null>(null);
-	const [parseResult, setParseResult] = useState<ParseResult | null>(null);
-	const [isDragging, setIsDragging] = useState(false);
-	const [isProcessing, setIsProcessing] = useState(false);
-	const [uploadProgress, setUploadProgress] = useState(0);
-	const [uploadStatus, setUploadStatus] = useState<
-		"idle" | "success" | "error"
-	>("idle");
-	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+export function CSVUpload({ electionId }: { electionId: string }) {
+	const inputRef = useRef<HTMLInputElement>(null);
+	const [checking, setChecking] = useState(false);
+	const [result, setResult] = useState<ParseResult | null>(null);
+	const [readError, setReadError] = useState<string | null>(null);
+	const router = useRouter();
+	const utils = api.useUtils();
 
-	const importVotersMutation = api.admin.importVoters.useMutation({
-		onSuccess: (_data) => {
-			setUploadProgress(100);
-			setUploadStatus("success");
-			setErrorMessage(null);
-			onUploadComplete?.();
-		},
-		onError: (error) => {
-			setUploadStatus("error");
-			setErrorMessage(error.message);
-			setUploadProgress(0);
+	const importVoters = api.admin.importVoters.useMutation({
+		onSuccess: async () => {
+			// Keep the success message, but don't offer the same file again
+			setResult(null);
+			if (inputRef.current) inputRef.current.value = "";
+			await Promise.all([
+				utils.admin.getVoters.invalidate({ electionId }),
+				utils.admin.getMonitoringData.invalidate({ electionId }),
+			]);
+			router.refresh();
 		},
 	});
 
-	// Handle file selection
-	const handleFileChange = useCallback(async (selectedFile: File) => {
-		setFile(selectedFile);
-		setParseResult(null);
-		setIsProcessing(true);
-		setUploadStatus("idle");
-		setErrorMessage(null);
-		setUploadProgress(0);
-
+	const checkFile = async (file: File | undefined) => {
+		importVoters.reset();
+		setResult(null);
+		setReadError(null);
+		if (!file) return;
+		setChecking(true);
 		try {
-			// Parse and validate CSV
-			const result = await parseCSVFromFile(selectedFile);
-			setParseResult(result);
-			setIsProcessing(false);
-
-			if (!result.validation.valid) {
-				setUploadStatus("error");
-				setErrorMessage("CSV validation failed. Please fix the errors below.");
-			}
+			setResult(await parseCSVFromFile(file));
 		} catch (error) {
-			setIsProcessing(false);
-			setUploadStatus("error");
-			setErrorMessage(
-				error instanceof Error ? error.message : "Failed to parse CSV",
+			setReadError(
+				error instanceof Error ? error.message : "Couldn't read the file",
 			);
+		} finally {
+			setChecking(false);
 		}
-	}, []);
-
-	// File input change handler
-	const onFileSelect = useCallback(
-		(e: ChangeEvent<HTMLInputElement>) => {
-			const selectedFile = e.target.files?.[0];
-			if (selectedFile) {
-				handleFileChange(selectedFile);
-			}
-		},
-		[handleFileChange],
-	);
-
-	// Drag and drop handlers
-	const onDragOver = useCallback((e: DragEvent<HTMLDivElement>) => {
-		e.preventDefault();
-		setIsDragging(true);
-	}, []);
-
-	const onDragLeave = useCallback((e: DragEvent<HTMLDivElement>) => {
-		e.preventDefault();
-		setIsDragging(false);
-	}, []);
-
-	const onDrop = useCallback(
-		(e: DragEvent<HTMLDivElement>) => {
-			e.preventDefault();
-			setIsDragging(false);
-
-			const droppedFile = e.dataTransfer.files[0];
-			if (droppedFile && droppedFile.type === "text/csv") {
-				handleFileChange(droppedFile);
-			} else {
-				setErrorMessage("Please upload a CSV file");
-			}
-		},
-		[handleFileChange],
-	);
-
-	// Import voters
-	const handleImport = useCallback(async () => {
-		if (!parseResult?.validation.valid) {
-			return;
-		}
-
-		setUploadProgress(10);
-		setUploadStatus("idle");
-
-		try {
-			await importVotersMutation.mutateAsync({
-				electionId,
-				voters: parseResult.data,
-				replaceExisting: false,
-			});
-		} catch (_error) {
-			// Error handled by mutation callbacks
-		}
-	}, [parseResult, electionId, importVotersMutation]);
-
-	// Clear selection
-	const handleClear = useCallback(() => {
-		setFile(null);
-		setParseResult(null);
-		setUploadStatus("idle");
-		setErrorMessage(null);
-		setUploadProgress(0);
-	}, []);
-
-	const previewRows = parseResult ? getPreviewRows(parseResult.data, 10) : [];
-	const stats = parseResult ? getCSVStats(parseResult.data) : null;
+	};
 
 	return (
-		<div className="space-y-6">
-			{/* Upload Area */}
-			<Card>
-				<CardHeader>
-					<CardTitle>Import Eligible Voters</CardTitle>
-					<CardDescription>
-						Upload a CSV file with voter information. Supports large files
-						(30,000+ rows). Required columns: studentId, firstName, lastName,
-						email, college
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					{!file ? (
-						// biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop is a pointer enhancement; the nested file input is the accessible control
-						<div
-							className={`rounded-lg border-2 border-dashed p-12 text-center transition-colors${isDragging ? "border-primary bg-primary/10" : "border-slate-300"}
-							`}
-							onDragOver={onDragOver}
-							onDragLeave={onDragLeave}
-							onDrop={onDrop}
-						>
-							<Upload className="mx-auto mb-4 h-12 w-12 text-slate-400" />
-							<p className="mb-2 text-sm font-medium text-slate-900">
-								Drop CSV file here or click to browse
-							</p>
-							<p className="mb-4 text-xs text-slate-500">
-								Supports files up to 10MB
-							</p>
-							<input
-								type="file"
-								accept=".csv"
-								onChange={onFileSelect}
-								className="hidden"
-								id="csv-upload"
-							/>
-							<Button asChild variant="outline">
-								<label htmlFor="csv-upload" className="cursor-pointer">
-									<FileText className="mr-2 h-4 w-4" />
-									Select File
-								</label>
-							</Button>
-						</div>
-					) : (
-						<div className="space-y-4">
-							{/* File Info */}
-							<div className="flex items-center justify-between rounded-lg bg-slate-100 p-4">
-								<div className="flex items-center gap-3">
-									<FileText className="text-primary h-8 w-8" />
-									<div>
-										<p className="font-medium text-slate-900">{file.name}</p>
-										<p className="text-sm text-slate-500">
-											{(file.size / 1024).toFixed(1)} KB
-										</p>
-									</div>
-								</div>
-								<Button variant="ghost" size="sm" onClick={handleClear}>
-									<X className="h-4 w-4" />
-								</Button>
-							</div>
+		<Card>
+			<CardHeader>
+				<CardTitle>Import eligible voters</CardTitle>
+				<CardDescription>
+					Every row is checked before anything is saved.
+				</CardDescription>
+			</CardHeader>
+			<LabelledField
+				label="CSV file"
+				hint={`Columns: studentId, firstName, lastName, email, college. Colleges use their codes: ${COLLEGES.join(", ")}. Up to 10 MB.`}
+			>
+				{(control) => (
+					<Input
+						{...control}
+						ref={inputRef}
+						type="file"
+						accept=".csv,text/csv"
+						disabled={checking || importVoters.isPending}
+						onChange={(e) => void checkFile(e.target.files?.[0])}
+					/>
+				)}
+			</LabelledField>
 
-							{/* Processing Indicator */}
-							{isProcessing && (
-								<div className="space-y-2">
-									<p className="text-sm text-slate-600">
-										Processing CSV file...
-									</p>
-									<Progress value={50} className="w-full" />
-								</div>
-							)}
+			<div role="status" className="space-y-4 empty:hidden">
+				{checking && <p>Checking the file…</p>}
+				{importVoters.isPending && <p>Importing voters…</p>}
+				{importVoters.isSuccess && <ImportSummary {...importVoters.data} />}
+			</div>
+			{(readError ?? importVoters.error) && (
+				<Alert variant="destructive" role="alert" title="Nothing was imported">
+					<p>{readError ?? importVoters.error?.message}</p>
+				</Alert>
+			)}
+			{result &&
+				(result.validation.valid ? (
+					<ValidFile
+						result={result}
+						importing={importVoters.isPending}
+						onImport={() =>
+							importVoters.mutate({
+								electionId,
+								voters: result.data,
+								replaceExisting: false,
+							})
+						}
+					/>
+				) : (
+					<FileErrors validation={result.validation} />
+				))}
+		</Card>
+	);
+}
 
-							{/* Upload Progress */}
-							{uploadProgress > 0 && uploadProgress < 100 && (
-								<div className="space-y-2">
-									<p className="text-sm text-slate-600">
-										Uploading voters to database...
-									</p>
-									<Progress value={uploadProgress} className="w-full" />
-								</div>
-							)}
+/** Voters already on the list are skipped, and a batch can fail to save */
+function ImportSummary({
+	imported,
+	total,
+	errors,
+}: RouterOutputs["admin"]["importVoters"]) {
+	const failed = errors.length > 0;
+	return (
+		<Alert variant={failed ? "destructive" : "success"}>
+			<p>
+				Imported {formatCount(imported)} of {plural(total, "voter")}.
+				{failed
+					? " Some could not be saved. Import the file again to add them."
+					: imported < total && " The rest were already on the list."}
+			</p>
+		</Alert>
+	);
+}
 
-							{/* Errors */}
-							{errorMessage && (
-								<Alert variant="destructive">
-									<AlertCircle className="h-4 w-4" />
-									<AlertDescription>{errorMessage}</AlertDescription>
-								</Alert>
-							)}
+function FileErrors({ validation }: { validation: ParseResult["validation"] }) {
+	const { errors, rowCount } = validation;
+	// Row 0 is a problem with the file as a whole, such as its headers
+	const lines = [
+		...new Set(
+			errors.map(
+				(e) => `${e.row > 0 ? `Row ${e.row}, ` : ""}${e.field}: ${e.message}`,
+			),
+		),
+	];
+	return (
+		<Alert
+			variant="warning"
+			role="alert"
+			title={`${plural(errors.length, "problem")} in ${plural(rowCount, "row")}. Fix the file and choose it again.`}
+		>
+			<ul className="list-disc space-y-1 pl-5">
+				{lines.slice(0, ERRORS_SHOWN).map((line) => (
+					<li key={line}>{line}</li>
+				))}
+			</ul>
+			{lines.length > ERRORS_SHOWN && (
+				<>
+					<p>and {formatCount(lines.length - ERRORS_SHOWN)} more.</p>
+					<Button
+						variant="outline"
+						onClick={() =>
+							downloadText(lines.join("\n"), "voter-file-problems.txt")
+						}
+					>
+						Download the full list
+					</Button>
+				</>
+			)}
+		</Alert>
+	);
+}
 
-							{/* Validation Results */}
-							{parseResult && !isProcessing && (
-								<div className="space-y-4">
-									{parseResult.validation.valid ? (
-										<Alert>
-											<Check className="h-4 w-4" />
-											<AlertDescription>
-												{getValidationSummary(parseResult.validation)}
-											</AlertDescription>
-										</Alert>
-									) : (
-										<Alert variant="destructive">
-											<AlertCircle className="h-4 w-4" />
-											<AlertDescription>
-												<div className="space-y-1">
-													<p className="font-medium">
-														{getValidationSummary(parseResult.validation)}
-													</p>
-													<div className="mt-2 max-h-40 overflow-y-auto text-xs">
-														{parseResult.validation.errors
-															.slice(0, 20)
-															.map((error) => (
-																<div
-																	key={`${error.row}-${error.field}`}
-																	className="py-1"
-																>
-																	Row {error.row}: {error.field} -{" "}
-																	{error.message}
-																</div>
-															))}
-														{parseResult.validation.errors.length > 20 && (
-															<p className="py-1 font-medium">
-																... and{" "}
-																{parseResult.validation.errors.length - 20} more
-																errors
-															</p>
-														)}
-													</div>
-												</div>
-											</AlertDescription>
-										</Alert>
-									)}
-
-									{/* Stats */}
-									{stats && (
-										<div className="rounded-lg bg-slate-100 p-4">
-											<pre className="text-xs text-slate-700">
-												{formatCSVStats(stats)}
-											</pre>
-										</div>
-									)}
-
-									{/* Preview Table */}
-									{previewRows.length > 0 && (
-										<div>
-											<h4 className="mb-2 text-sm font-medium text-slate-900">
-												Preview (first 10 rows)
-											</h4>
-											<div className="rounded-lg border">
-												<Table>
-													<TableHeader>
-														<TableRow>
-															<TableHead>Student ID</TableHead>
-															<TableHead>Name</TableHead>
-															<TableHead>Email</TableHead>
-															<TableHead>College</TableHead>
-														</TableRow>
-													</TableHeader>
-													<TableBody>
-														{previewRows.map((row) => (
-															<TableRow key={row.studentId}>
-																<TableCell className="font-mono text-sm">
-																	{row.studentId}
-																</TableCell>
-																<TableCell>
-																	{row.firstName} {row.lastName}
-																</TableCell>
-																<TableCell className="text-sm">
-																	{row.email}
-																</TableCell>
-																<TableCell>{row.college}</TableCell>
-															</TableRow>
-														))}
-													</TableBody>
-												</Table>
-											</div>
-										</div>
-									)}
-
-									{/* Import Button */}
-									{parseResult.validation.valid &&
-										uploadStatus !== "success" && (
-											<Button
-												onClick={handleImport}
-												disabled={importVotersMutation.isPending}
-												className="w-full"
-											>
-												{importVotersMutation.isPending
-													? "Importing..."
-													: `Import ${stats?.totalRows.toLocaleString()} Voters`}
-											</Button>
-										)}
-
-									{/* Success Message */}
-									{uploadStatus === "success" && (
-										<Alert>
-											<Check className="h-4 w-4" />
-											<AlertDescription>
-												Successfully imported{" "}
-												{stats?.totalRows.toLocaleString()} voters!
-											</AlertDescription>
-										</Alert>
-									)}
-								</div>
-							)}
-						</div>
-					)}
-				</CardContent>
-			</Card>
-		</div>
+function ValidFile({
+	result,
+	importing,
+	onImport,
+}: {
+	result: ParseResult;
+	importing: boolean;
+	onImport: () => void;
+}) {
+	const { totalRows, colleges } = getCSVStats(result.data);
+	const preview = getPreviewRows(result.data, 5);
+	return (
+		<>
+			<p>
+				All {formatCount(totalRows)} rows are valid.{" "}
+				{Object.entries(colleges)
+					.map(
+						([college, count]) =>
+							`${collegeName(college)}: ${formatCount(count)}`,
+					)
+					.join(", ")}
+			</p>
+			<Table caption={`First ${preview.length} rows of the file`}>
+				<TableHeader>
+					<TableRow>
+						<TableHead>Name</TableHead>
+						<TableHead>Student ID</TableHead>
+						<TableHead>Email</TableHead>
+						<TableHead>College</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{preview.map((row) => (
+						<TableRow key={row.studentId}>
+							<TableHead scope="row">
+								{row.firstName} {row.lastName}
+							</TableHead>
+							<TableCell label="Student ID">{row.studentId}</TableCell>
+							<TableCell className="break-all">{row.email}</TableCell>
+							<TableCell label="College">{collegeName(row.college)}</TableCell>
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
+			<Button onClick={onImport} disabled={importing} className="self-start">
+				Import {plural(totalRows, "voter")}
+			</Button>
+		</>
 	);
 }
