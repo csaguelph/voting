@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     ports:
       - 5432:5432
@@ -9,7 +9,8 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: csa-voting
     volumes:
-      - db:/var/lib/postgresql/data
+      # Postgres 18 images keep their data in a versioned folder under this path
+      - db18:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
@@ -37,4 +38,5 @@ services:
       - redis
 
 volumes:
-  db:
+  # A major version can't read an older one's files, so each gets its own volume
+  db18:

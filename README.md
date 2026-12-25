@@ -54,7 +54,7 @@ A transparent, verifiable online voting system for the Central Student Associati
 ### Prerequisites
 
 - Node.js 22.22.1+ (or 24+) and pnpm
-- PostgreSQL database (or Docker)
+- PostgreSQL 18 database (or Docker)
 - Microsoft Entra ID (Azure AD) application credentials
 
 ### Installation
@@ -87,7 +87,7 @@ A transparent, verifiable online voting system for the Central Student Associati
 5. **Run database migrations**
 
    ```bash
-   pnpm prisma migrate
+   pnpm db:migrate
    ```
 
 6. **Seed the database** (optional, for development)
@@ -117,8 +117,8 @@ pnpm preview          # Build and start production server
 
 # Database
 pnpm db:push          # Push schema changes to database
-pnpm db:generate      # Generate Prisma Client
-pnpm db:migrate       # Create and apply migrations
+pnpm db:generate      # Create a migration from schema changes and apply it
+pnpm db:migrate       # Apply existing migrations
 pnpm db:seed          # Seed database with test data
 pnpm db:studio        # Open Prisma Studio (database GUI)
 
@@ -147,6 +147,20 @@ pnpm test:e2e
 ```
 
 They use `csa_voting_e2e_test` on the Compose database by default (set `E2E_DATABASE_URL` to change it) and wipe it at the start of each run. Failures leave a report in `playwright-report/`.
+
+### Hosted migrations
+
+Vercel applies migrations at the end of each build (`next build && prisma migrate deploy`, set in the project's build settings), to whichever database that environment's `DATABASE_URL` points at.
+
+Prisma's migrations need a direct connection, not a pooled one. If `DATABASE_URL` is pooled, as on Neon, give the migration step the direct URL:
+
+```bash
+DATABASE_URL="$DATABASE_URL_UNPOOLED" pnpm db:migrate
+```
+
+### Upgrading a local database from Postgres 16
+
+The Compose database now runs Postgres 18 in a new, empty volume. Run `docker compose up -d`, then `pnpm db:migrate` and `pnpm db:seed`. Your old data stays in the previous `db` volume until you remove it.
 
 ## Database Schema
 
