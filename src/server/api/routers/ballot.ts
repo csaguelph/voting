@@ -270,11 +270,6 @@ export const ballotRouter = createTRPCRouter({
 		.mutation(async ({ ctx, input }) => {
 			const ballot = await ctx.db.ballot.findUnique({
 				where: { id: input.id },
-				include: {
-					_count: {
-						select: { votes: true },
-					},
-				},
 			});
 
 			if (!ballot) {
@@ -285,15 +280,21 @@ export const ballotRouter = createTRPCRouter({
 			}
 			await assertElectionNotDeleted(ctx.db, ballot.electionId);
 
-			// Prevent deletion if votes exist
-			if (ballot._count.votes > 0) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: `Cannot delete ballot with ${ballot._count.votes} existing votes`,
-				});
-			}
-
 			await ctx.db.$transaction(async (tx) => {
+				// Deleting a ballot deletes its votes. castVotes holds a share lock
+				// on the election while recording, so take the exclusive lock before
+				// counting: votes in progress are then counted too.
+				await tx.$queryRaw`SELECT 1 FROM elections WHERE id = ${ballot.electionId} FOR UPDATE`;
+				const voteCount = await tx.vote.count({
+					where: { ballotId: ballot.id },
+				});
+				if (voteCount > 0) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: `Cannot delete ballot with ${voteCount} existing votes`,
+					});
+				}
+
 				await tx.ballot.delete({
 					where: { id: input.id },
 				});

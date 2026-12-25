@@ -374,26 +374,27 @@ export const resultsRouter = createTRPCRouter({
 				});
 			}
 
-			// Publish the results
-			const updated = await ctx.db.election.update({
-				where: { id: input.electionId },
-				data: {
-					isPublished: true,
-					publishedAt: new Date(),
-				},
-			});
-
-			// Record the audit entry before optional cache work so a slow or
-			// interrupted pre-warm can never leave publishing unaudited
-			await ctx.db.auditLog.create({
-				data: {
-					electionId: input.electionId,
-					action: "results.published",
-					details: {
-						publishedBy: ctx.session.user.email,
-						publishedAt: updated.publishedAt,
+			// Publish the results and write the audit entry together or not at
+			// all, so the cache is always cleared once results are published
+			const updated = await ctx.db.$transaction(async (tx) => {
+				const published = await tx.election.update({
+					where: { id: input.electionId },
+					data: {
+						isPublished: true,
+						publishedAt: new Date(),
 					},
-				},
+				});
+				await tx.auditLog.create({
+					data: {
+						electionId: input.electionId,
+						action: "results.published",
+						details: {
+							publishedBy: ctx.session.user.email,
+							publishedAt: published.publishedAt,
+						},
+					},
+				});
+				return published;
 			});
 
 			let invalidated = false;

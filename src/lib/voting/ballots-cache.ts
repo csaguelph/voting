@@ -1,7 +1,8 @@
 /**
  * Server-side cache for an election's ballots and candidates (Upstash Redis).
  * Avoids re-fetching the same ballots, candidates, and candidate statements
- * from Postgres on every voter page load and submission.
+ * from Postgres on every voter page load. For display only: submitted votes are
+ * checked against Postgres.
  *
  * Entries are versioned. Invalidating bumps a version number instead of
  * deleting the entry, and ballots are written under the version that was

@@ -32,7 +32,13 @@ import { api, type RouterOutputs } from "@/trpc/react";
 type BallotQuorum =
 	RouterOutputs["admin"]["getMonitoringData"]["ballotStats"][number];
 
-/** Turnout and quorum, refreshed every 30 seconds while voting hasn't ended */
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+
+/**
+ * Turnout and quorum, refreshed every 30 seconds until a minute after voting
+ * closes, then every 5 minutes
+ */
 export function MonitoringDashboard({
 	electionId,
 	startTime,
@@ -47,13 +53,15 @@ export function MonitoringDashboard({
 	const { data, error } = api.admin.getMonitoringData.useQuery(
 		{ electionId },
 		{
-			// Keep polling until we have a server read taken after the current
-			// deadline, so final pre-close votes aren't missed and deadline
-			// extensions made in another tab keep refreshing automatically.
+			// Votes submitted just before the deadline can be saved shortly after
+			// it, hence the extra minute. The slow refresh after that picks up a
+			// deadline extended from another computer.
 			refetchInterval: (query) => {
 				const latest = query.state.data;
-				if (!latest) return 30_000;
-				return latest.lastUpdated <= latest.endTime ? 30_000 : false;
+				if (!latest) return 30 * SECOND;
+				const closedFor =
+					latest.lastUpdated.getTime() - latest.endTime.getTime();
+				return closedFor <= MINUTE ? 30 * SECOND : 5 * MINUTE;
 			},
 		},
 	);

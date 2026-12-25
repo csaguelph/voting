@@ -212,6 +212,23 @@ describe("vote.castVotes", () => {
 			);
 		});
 
+		it("a vote on a ballot missing from the ballots cache", async () => {
+			// Clearing the cache is best effort, so it can miss an admin's change
+			// made while voting is open
+			const ctx = await setup();
+			await ctx.caller.vote.checkEligibility({ electionId: ctx.election.id });
+			const added = await createBallot(ctx.election.id, {
+				type: "REFERENDUM",
+				title: "Added mid-vote",
+			});
+
+			const result = await ctx.caller.vote.castVotes({
+				electionId: ctx.election.id,
+				votes: [...ctx.fullBallot, { ballotId: added.id, voteData: YES }],
+			});
+			expect(result.voteCount).toBe(5);
+		});
+
 		it("an abstention on any ballot type", async () => {
 			const ctx = await setup();
 			await ctx.caller.vote.castVotes({

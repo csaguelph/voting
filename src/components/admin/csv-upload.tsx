@@ -39,6 +39,9 @@ import { api, type RouterOutputs } from "@/trpc/react";
 
 const ERRORS_SHOWN = 20;
 
+/** Have the browser ask before closing or reloading the tab */
+const askBeforeLeaving = (event: BeforeUnloadEvent) => event.preventDefault();
+
 interface ImportFailureState {
 	message: string;
 	imported: number;
@@ -104,6 +107,10 @@ export function CSVUpload({ electionId }: { electionId: string }) {
 		setImportSummary(null);
 		setImportError(null);
 		setImportProgress({ done: 0, total: result.data.length });
+		// The upload runs in this tab, so closing it would leave the rest of the
+		// voters out. Not an effect: the import carries on if the admin follows a
+		// link to another page, and the warning has to as well.
+		window.addEventListener("beforeunload", askBeforeLeaving);
 
 		try {
 			const outcome = await importVotersInChunks({
@@ -131,6 +138,7 @@ export function CSVUpload({ electionId }: { electionId: string }) {
 				}
 			}
 		} finally {
+			window.removeEventListener("beforeunload", askBeforeLeaving);
 			setImporting(false);
 			setImportProgress(null);
 		}
