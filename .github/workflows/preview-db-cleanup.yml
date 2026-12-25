@@ -20,6 +20,8 @@ jobs:
       BRANCH: preview/${{ github.head_ref }}
     steps:
       - name: Delete the PR's Neon branch
+        # Explicit bash turns on pipefail, so a failed API call fails the job
+        shell: bash
         run: |
           id=$(curl -fsS -H "Authorization: Bearer $NEON_API_KEY" "$API" |
             jq -r --arg name "$BRANCH" '.branches[] | select(.name == $name) | .id')
