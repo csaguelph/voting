@@ -383,6 +383,19 @@ export const resultsRouter = createTRPCRouter({
 				},
 			});
 
+			// Record the audit entry before optional cache work so a slow or
+			// interrupted pre-warm can never leave publishing unaudited
+			await ctx.db.auditLog.create({
+				data: {
+					electionId: input.electionId,
+					action: "results.published",
+					details: {
+						publishedBy: ctx.session.user.email,
+						publishedAt: updated.publishedAt,
+					},
+				},
+			});
+
 			let invalidated = false;
 			try {
 				await invalidateElectionResults(input.electionId);
@@ -423,18 +436,6 @@ export const resultsRouter = createTRPCRouter({
 					console.error("[results-cache] pre-warm on publish failed:", err);
 				}
 			}
-
-			// Create audit log
-			await ctx.db.auditLog.create({
-				data: {
-					electionId: input.electionId,
-					action: "results.published",
-					details: {
-						publishedBy: ctx.session.user.email,
-						publishedAt: updated.publishedAt,
-					},
-				},
-			});
 
 			return updated;
 		}),

@@ -18,8 +18,6 @@ const fetchMocks = vi.hoisted(() => ({
 
 const queryMocks = vi.hoisted(() => ({
 	assertElectionNotDeleted: vi.fn(),
-	buildCollegeEligibleMap: vi.fn(async () => new Map<string, number>()),
-	buildCollegeVotedMap: vi.fn(async () => new Map<string, number>()),
 	notDeleted: { deletedAt: null },
 }));
 
@@ -63,6 +61,8 @@ function makeFetchedElection(
 		ballots: [],
 		eligibleVotersCount: 100,
 		votedCount: 40,
+		collegeEligibleMap: new Map(),
+		collegeVotedMap: new Map(),
 	};
 }
 
@@ -92,20 +92,21 @@ function callerWith(
 	db: ReturnType<typeof makeMockDb>,
 	role?: "ADMIN" | "CRO" | "STUDENT",
 ) {
+	const session = role
+		? {
+				user: {
+					id: `user-${role.toLowerCase()}`,
+					email: `${role.toLowerCase()}@uoguelph.ca`,
+					name: role,
+					role,
+				},
+				expires: new Date(Date.now() + 3600_000).toISOString(),
+			}
+		: null;
 	return createResultsCaller({
 		db: db as unknown as PrismaClient,
 		headers: new Headers(),
-		session: role
-			? {
-					user: {
-						id: `user-${role.toLowerCase()}`,
-						email: `${role.toLowerCase()}@uoguelph.ca`,
-						name: role,
-						role,
-					},
-					expires: new Date(Date.now() + 3600_000).toISOString(),
-				}
-			: null,
+		getSession: async () => session,
 	});
 }
 
