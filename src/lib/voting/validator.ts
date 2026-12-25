@@ -1,6 +1,10 @@
 import type { BallotType, Prisma, PrismaClient } from "@prisma/client";
 
 import { getCanonicalCollege } from "@/lib/constants/colleges";
+import {
+	getCachedElectionBallots,
+	setCachedElectionBallots,
+} from "@/lib/voting/ballots-cache";
 
 /**
  * Validation errors for voting
@@ -282,23 +286,40 @@ export function isOnVotersBallot(
 	);
 }
 
+export type ElectionBallotWithCandidates = Prisma.BallotGetPayload<{
+	include: { candidates: true };
+}>;
+
 /**
- * Get eligible ballots for a voter
+ * Get eligible ballots for a voter.
+ * Reads all ballots+candidates for the election from Upstash Redis (falling
+ * back to Postgres on a cache miss or Redis outage) and filters to this
+ * voter's college in memory.
  */
 export async function getEligibleBallots(
 	db: PrismaClient,
 	electionId: string,
 	voterCollege: string,
-) {
-	const ballots = await db.ballot.findMany({
-		where: {
-			electionId,
-			OR: [
-				{ type: "EXECUTIVE" }, // Everyone can vote on executive
-				{ type: "REFERENDUM" }, // Everyone can vote on referendums
-				{ type: "DIRECTOR", college: voterCollege }, // Only your college for directors
-			],
-		},
+): Promise<ElectionBallotWithCandidates[]> {
+	let cached: ElectionBallotWithCandidates[] | null = null;
+	let cacheVersion: string | null = null;
+	try {
+		const read =
+			await getCachedElectionBallots<ElectionBallotWithCandidates[]>(
+				electionId,
+			);
+		cached = read.value;
+		cacheVersion = read.version;
+	} catch (err) {
+		console.error("[ballots-cache] getCachedElectionBallots failed:", err);
+	}
+
+	if (cached !== null) {
+		return cached.filter((ballot) => isOnVotersBallot(ballot, voterCollege));
+	}
+
+	const allBallots = await db.ballot.findMany({
+		where: { electionId },
 		include: {
 			candidates: {
 				orderBy: { createdAt: "asc" },
@@ -307,5 +328,13 @@ export async function getEligibleBallots(
 		orderBy: BALLOT_ORDER,
 	});
 
-	return ballots;
+	if (cacheVersion !== null) {
+		try {
+			await setCachedElectionBallots(electionId, cacheVersion, allBallots);
+		} catch (err) {
+			console.error("[ballots-cache] setCachedElectionBallots failed:", err);
+		}
+	}
+
+	return allBallots.filter((ballot) => isOnVotersBallot(ballot, voterCollege));
 }

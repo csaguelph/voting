@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isValidCollege } from "@/lib/constants/colleges";
 import { assertElectionNotDeleted, notDeleted } from "@/lib/elections/queries";
 import { invalidateCachedResults } from "@/lib/results/invalidate";
+import { invalidateCachedBallots } from "@/lib/voting/ballots-cache";
 import {
 	adminProcedure,
 	createTRPCRouter,
@@ -112,41 +113,48 @@ export const ballotRouter = createTRPCRouter({
 				}
 			}
 
-			// Create ballot
-			const ballot = await ctx.db.ballot.create({
-				data: {
-					electionId: input.electionId,
-					title: input.title,
-					type: input.type,
-					college: input.type === "DIRECTOR" ? input.college : null,
-					seatsAvailable: input.seatsAvailable,
-					preamble: input.type === "REFERENDUM" ? input.preamble : null,
-					question: input.type === "REFERENDUM" ? input.question : null,
-					sponsor: input.type === "REFERENDUM" ? input.sponsor : null,
-				},
-				include: {
-					candidates: true,
-				},
-			});
-
-			// Log to audit
-			await ctx.db.auditLog.create({
-				data: {
-					electionId: input.electionId,
-					action: "ballot.created",
-					details: {
-						ballotId: ballot.id,
-						title: ballot.title,
-						type: ballot.type,
-						college: ballot.college,
-						userId: ctx.session.user.id,
-						userEmail: ctx.session.user.email,
+			// Create ballot and audit log atomically so cache invalidation always
+			// follows a committed change
+			const ballot = await ctx.db.$transaction(async (tx) => {
+				const created = await tx.ballot.create({
+					data: {
+						electionId: input.electionId,
+						title: input.title,
+						type: input.type,
+						college: input.type === "DIRECTOR" ? input.college : null,
+						seatsAvailable: input.seatsAvailable,
+						preamble: input.type === "REFERENDUM" ? input.preamble : null,
+						question: input.type === "REFERENDUM" ? input.question : null,
+						sponsor: input.type === "REFERENDUM" ? input.sponsor : null,
 					},
-				},
+					include: {
+						candidates: true,
+					},
+				});
+
+				await tx.auditLog.create({
+					data: {
+						electionId: input.electionId,
+						action: "ballot.created",
+						details: {
+							ballotId: created.id,
+							title: created.title,
+							type: created.type,
+							college: created.college,
+							userId: ctx.session.user.id,
+							userEmail: ctx.session.user.email,
+						},
+					},
+				});
+
+				return created;
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(input.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(input.electionId),
+				invalidateCachedBallots(input.electionId),
+			]);
 
 			return ballot;
 		}),
@@ -203,46 +211,52 @@ export const ballotRouter = createTRPCRouter({
 				}
 			}
 
-			const ballot = await ctx.db.ballot.update({
-				where: { id: input.id },
-				data: {
-					title: input.title,
-					college:
-						existingBallot.type === "DIRECTOR" ? input.college : undefined,
-					seatsAvailable: input.seatsAvailable,
-					preamble:
-						existingBallot.type === "REFERENDUM" ? input.preamble : undefined,
-					question:
-						existingBallot.type === "REFERENDUM" ? input.question : undefined,
-					sponsor:
-						existingBallot.type === "REFERENDUM" ? input.sponsor : undefined,
-				},
-				include: {
-					candidates: {
-						orderBy: { createdAt: "asc" },
+			const ballot = await ctx.db.$transaction(async (tx) => {
+				const updated = await tx.ballot.update({
+					where: { id: input.id },
+					data: {
+						title: input.title,
+						college:
+							existingBallot.type === "DIRECTOR" ? input.college : undefined,
+						seatsAvailable: input.seatsAvailable,
+						preamble:
+							existingBallot.type === "REFERENDUM" ? input.preamble : undefined,
+						question:
+							existingBallot.type === "REFERENDUM" ? input.question : undefined,
+						sponsor:
+							existingBallot.type === "REFERENDUM" ? input.sponsor : undefined,
 					},
-				},
-			});
-
-			// Log to audit
-			await ctx.db.auditLog.create({
-				data: {
-					electionId: existingBallot.electionId,
-					action: "ballot.updated",
-					details: {
-						ballotId: ballot.id,
-						changes: {
-							title: input.title,
-							college: input.college,
+					include: {
+						candidates: {
+							orderBy: { createdAt: "asc" },
 						},
-						userId: ctx.session.user.id,
-						userEmail: ctx.session.user.email,
 					},
-				},
+				});
+
+				await tx.auditLog.create({
+					data: {
+						electionId: existingBallot.electionId,
+						action: "ballot.updated",
+						details: {
+							ballotId: updated.id,
+							changes: {
+								title: input.title,
+								college: input.college,
+							},
+							userId: ctx.session.user.id,
+							userEmail: ctx.session.user.email,
+						},
+					},
+				});
+
+				return updated;
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(existingBallot.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(existingBallot.electionId),
+				invalidateCachedBallots(existingBallot.electionId),
+			]);
 
 			return ballot;
 		}),
@@ -279,28 +293,32 @@ export const ballotRouter = createTRPCRouter({
 				});
 			}
 
-			await ctx.db.ballot.delete({
-				where: { id: input.id },
-			});
+			await ctx.db.$transaction(async (tx) => {
+				await tx.ballot.delete({
+					where: { id: input.id },
+				});
 
-			// Log to audit
-			await ctx.db.auditLog.create({
-				data: {
-					electionId: ballot.electionId,
-					action: "ballot.deleted",
-					details: {
-						ballotId: ballot.id,
-						title: ballot.title,
-						type: ballot.type,
-						college: ballot.college,
-						userId: ctx.session.user.id,
-						userEmail: ctx.session.user.email,
+				await tx.auditLog.create({
+					data: {
+						electionId: ballot.electionId,
+						action: "ballot.deleted",
+						details: {
+							ballotId: ballot.id,
+							title: ballot.title,
+							type: ballot.type,
+							college: ballot.college,
+							userId: ctx.session.user.id,
+							userEmail: ctx.session.user.email,
+						},
 					},
-				},
+				});
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(ballot.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(ballot.electionId),
+				invalidateCachedBallots(ballot.electionId),
+			]);
 
 			return { success: true };
 		}),
@@ -333,31 +351,37 @@ export const ballotRouter = createTRPCRouter({
 			}
 			await assertElectionNotDeleted(ctx.db, ballot.electionId);
 
-			const candidate = await ctx.db.candidate.create({
-				data: {
-					ballotId: input.ballotId,
-					name: input.name,
-					statement: input.statement,
-				},
-			});
-
-			// Log to audit
-			await ctx.db.auditLog.create({
-				data: {
-					electionId: ballot.electionId,
-					action: "candidate.added",
-					details: {
-						candidateId: candidate.id,
+			const candidate = await ctx.db.$transaction(async (tx) => {
+				const created = await tx.candidate.create({
+					data: {
 						ballotId: input.ballotId,
-						name: candidate.name,
-						userId: ctx.session.user.id,
-						userEmail: ctx.session.user.email,
+						name: input.name,
+						statement: input.statement,
 					},
-				},
+				});
+
+				await tx.auditLog.create({
+					data: {
+						electionId: ballot.electionId,
+						action: "candidate.added",
+						details: {
+							candidateId: created.id,
+							ballotId: input.ballotId,
+							name: created.name,
+							userId: ctx.session.user.id,
+							userEmail: ctx.session.user.email,
+						},
+					},
+				});
+
+				return created;
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(ballot.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(ballot.electionId),
+				invalidateCachedBallots(ballot.electionId),
+			]);
 
 			return candidate;
 		}),
@@ -396,33 +420,39 @@ export const ballotRouter = createTRPCRouter({
 				existingCandidate.ballot.electionId,
 			);
 
-			const candidate = await ctx.db.candidate.update({
-				where: { id: input.id },
-				data: {
-					name: input.name,
-					statement: input.statement,
-				},
-			});
-
-			// Log to audit
-			await ctx.db.auditLog.create({
-				data: {
-					electionId: existingCandidate.ballot.electionId,
-					action: "candidate.updated",
-					details: {
-						candidateId: candidate.id,
-						changes: {
-							name: input.name,
-							statement: input.statement,
-						},
-						userId: ctx.session.user.id,
-						userEmail: ctx.session.user.email,
+			const candidate = await ctx.db.$transaction(async (tx) => {
+				const updated = await tx.candidate.update({
+					where: { id: input.id },
+					data: {
+						name: input.name,
+						statement: input.statement,
 					},
-				},
+				});
+
+				await tx.auditLog.create({
+					data: {
+						electionId: existingCandidate.ballot.electionId,
+						action: "candidate.updated",
+						details: {
+							candidateId: updated.id,
+							changes: {
+								name: input.name,
+								statement: input.statement,
+							},
+							userId: ctx.session.user.id,
+							userEmail: ctx.session.user.email,
+						},
+					},
+				});
+
+				return updated;
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(existingCandidate.ballot.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(existingCandidate.ballot.electionId),
+				invalidateCachedBallots(existingCandidate.ballot.electionId),
+			]);
 
 			return candidate;
 		}),
@@ -462,36 +492,43 @@ export const ballotRouter = createTRPCRouter({
 				existingCandidate.ballot.electionId,
 			);
 
-			const candidate = await ctx.db.candidate.update({
-				where: { id: input.id },
-				data: {
-					status: input.status,
-					statusReason:
-						input.status === "ACTIVE"
-							? null
-							: input.statusReason !== undefined
-								? input.statusReason
-								: null,
-				},
-			});
-
-			await ctx.db.auditLog.create({
-				data: {
-					electionId: existingCandidate.ballot.electionId,
-					action: "candidate.status_updated",
-					details: {
-						candidateId: candidate.id,
-						name: candidate.name,
-						status: candidate.status,
-						statusReason: candidate.statusReason,
-						userId: ctx.session.user.id,
-						userEmail: ctx.session.user.email,
+			const candidate = await ctx.db.$transaction(async (tx) => {
+				const updated = await tx.candidate.update({
+					where: { id: input.id },
+					data: {
+						status: input.status,
+						statusReason:
+							input.status === "ACTIVE"
+								? null
+								: input.statusReason !== undefined
+									? input.statusReason
+									: null,
 					},
-				},
+				});
+
+				await tx.auditLog.create({
+					data: {
+						electionId: existingCandidate.ballot.electionId,
+						action: "candidate.status_updated",
+						details: {
+							candidateId: updated.id,
+							name: updated.name,
+							status: updated.status,
+							statusReason: updated.statusReason,
+							userId: ctx.session.user.id,
+							userEmail: ctx.session.user.email,
+						},
+					},
+				});
+
+				return updated;
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(existingCandidate.ballot.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(existingCandidate.ballot.electionId),
+				invalidateCachedBallots(existingCandidate.ballot.electionId),
+			]);
 
 			return candidate;
 		}),
@@ -553,26 +590,30 @@ export const ballotRouter = createTRPCRouter({
 				});
 			}
 
-			await ctx.db.candidate.delete({
-				where: { id: input.id },
-			});
+			await ctx.db.$transaction(async (tx) => {
+				await tx.candidate.delete({
+					where: { id: input.id },
+				});
 
-			// Log to audit
-			await ctx.db.auditLog.create({
-				data: {
-					electionId: candidate.ballot.electionId,
-					action: "candidate.deleted",
-					details: {
-						candidateId: candidate.id,
-						name: candidate.name,
-						userId: ctx.session.user.id,
-						userEmail: ctx.session.user.email,
+				await tx.auditLog.create({
+					data: {
+						electionId: candidate.ballot.electionId,
+						action: "candidate.deleted",
+						details: {
+							candidateId: candidate.id,
+							name: candidate.name,
+							userId: ctx.session.user.id,
+							userEmail: ctx.session.user.email,
+						},
 					},
-				},
+				});
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(candidate.ballot.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(candidate.ballot.electionId),
+				invalidateCachedBallots(candidate.ballot.electionId),
+			]);
 
 			return { success: true };
 		}),
@@ -596,9 +637,10 @@ export const ballotRouter = createTRPCRouter({
 		.mutation(async ({ ctx, input }) => {
 			await assertElectionNotDeleted(ctx.db, input.electionId);
 
-			// Update all ballot orders in a transaction. Only this election's
-			// ballots may be reordered: anything else rolls the whole change back,
-			// so another (possibly deleted) election's ballots stay as they were.
+			// Update all ballot orders and write the audit entry atomically. Only
+			// this election's ballots may be reordered: anything else rolls the
+			// whole change back, so another (possibly deleted) election's ballots
+			// stay as they were.
 			await ctx.db.$transaction(async (tx) => {
 				for (const ballot of input.ballotOrders) {
 					const { count } = await tx.ballot.updateMany({
@@ -612,23 +654,25 @@ export const ballotRouter = createTRPCRouter({
 						});
 					}
 				}
-			});
 
-			// Log to audit
-			await ctx.db.auditLog.create({
-				data: {
-					electionId: input.electionId,
-					action: "ballots.reordered",
-					details: {
-						ballotCount: input.ballotOrders.length,
-						userId: ctx.session.user.id,
-						userEmail: ctx.session.user.email,
+				await tx.auditLog.create({
+					data: {
+						electionId: input.electionId,
+						action: "ballots.reordered",
+						details: {
+							ballotCount: input.ballotOrders.length,
+							userId: ctx.session.user.id,
+							userEmail: ctx.session.user.email,
+						},
 					},
-				},
+				});
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(input.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(input.electionId),
+				invalidateCachedBallots(input.electionId),
+			]);
 
 			return { success: true };
 		}),

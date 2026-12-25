@@ -18,7 +18,7 @@ export default async function ReceiptPage({
 
 	// Only voters have a receipt. The codes themselves are never fetched: they
 	// were kept in the browser tab when the ballot was submitted.
-	const { hasVoted } = await api.vote.checkEligibility({ electionId });
+	const { hasVoted } = await api.voter.checkEligibility({ electionId });
 	if (!hasVoted) {
 		redirect(`/vote/${electionId}`);
 	}

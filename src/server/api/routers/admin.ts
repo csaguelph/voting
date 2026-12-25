@@ -4,6 +4,7 @@ import { getCanonicalCollege } from "@/lib/constants/colleges";
 import { APP_TIMEZONE } from "@/lib/datetime";
 import { aggregateVoterTurnout, notDeleted } from "@/lib/elections/queries";
 import { invalidateCachedResults } from "@/lib/results/invalidate";
+import { invalidateCachedBallots } from "@/lib/voting/ballots-cache";
 import { hashStudentId } from "@/lib/voting/hash";
 import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
 
@@ -231,7 +232,10 @@ export const adminRouter = createTRPCRouter({
 					},
 				});
 			});
-			await invalidateCachedResults(input.id);
+			await Promise.all([
+				invalidateCachedResults(input.id),
+				invalidateCachedBallots(input.id),
+			]);
 
 			return { success: true };
 		}),

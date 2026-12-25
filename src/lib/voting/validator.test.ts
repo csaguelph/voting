@@ -1,6 +1,54 @@
 import type { PrismaClient } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
-import { checkVoterEligibility, VoteErrorCode } from "./validator";
+import superjson from "superjson";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ElectionBallotWithCandidates } from "./validator";
+
+const cacheState = vi.hoisted(() => ({
+	entries: new Map<string, string>(),
+	versions: new Map<string, number>(),
+	getError: null as Error | null,
+	setError: null as Error | null,
+}));
+
+vi.mock("./ballots-cache", () => ({
+	getCachedElectionBallots: vi.fn(async (electionId: string) => {
+		if (cacheState.getError) {
+			const err = cacheState.getError;
+			cacheState.getError = null;
+			throw err;
+		}
+		const version = String(cacheState.versions.get(electionId) ?? 0);
+		const raw = cacheState.entries.get(`${electionId}:${version}`);
+		return { value: raw == null ? null : superjson.parse(raw), version };
+	}),
+	setCachedElectionBallots: vi.fn(
+		async (electionId: string, version: string, value: unknown) => {
+			if (cacheState.setError) {
+				const err = cacheState.setError;
+				cacheState.setError = null;
+				throw err;
+			}
+			cacheState.entries.set(
+				`${electionId}:${version}`,
+				superjson.stringify(value),
+			);
+		},
+	),
+	invalidateElectionBallots: vi.fn(async (electionId: string) => {
+		cacheState.versions.set(
+			electionId,
+			(cacheState.versions.get(electionId) ?? 0) + 1,
+		);
+	}),
+}));
+
+const {
+	getCachedElectionBallots,
+	invalidateElectionBallots,
+	setCachedElectionBallots,
+} = await import("./ballots-cache");
+const { checkVoterEligibility, getEligibleBallots, VoteErrorCode } =
+	await import("./validator");
 
 function makeElection(overrides: Record<string, unknown> = {}) {
 	const now = Date.now();
@@ -15,13 +63,52 @@ function makeElection(overrides: Record<string, unknown> = {}) {
 	};
 }
 
-function makeMockDb(voter: Record<string, unknown> | null) {
+function makeMockVoterDb(voter: Record<string, unknown> | null) {
 	const findUnique = vi.fn().mockResolvedValue(voter);
 	return {
 		db: { eligibleVoter: { findUnique } } as unknown as PrismaClient,
 		findUnique,
 	};
 }
+
+function makeBallot(
+	overrides: Partial<ElectionBallotWithCandidates> & {
+		id: string;
+		type: ElectionBallotWithCandidates["type"];
+	},
+): ElectionBallotWithCandidates {
+	const now = new Date("2026-03-01T12:00:00Z");
+	return {
+		electionId: "e1",
+		title: overrides.id,
+		college: null,
+		seatsAvailable: 1,
+		order: 0,
+		preamble: null,
+		question: null,
+		sponsor: null,
+		createdAt: now,
+		updatedAt: now,
+		candidates: [],
+		...overrides,
+	};
+}
+
+function makeFakeBallotDb(ballots: ElectionBallotWithCandidates[]) {
+	const findMany = vi.fn(async () => ballots);
+	return {
+		db: { ballot: { findMany } } as unknown as PrismaClient,
+		findMany,
+	};
+}
+
+beforeEach(() => {
+	cacheState.entries.clear();
+	cacheState.versions.clear();
+	cacheState.getError = null;
+	cacheState.setError = null;
+	vi.clearAllMocks();
+});
 
 describe("checkVoterEligibility", () => {
 	it("omits studentId and studentIdHash by default to avoid decryption", async () => {
@@ -32,7 +119,7 @@ describe("checkVoterEligibility", () => {
 			hasVoted: false,
 			election: makeElection(),
 		};
-		const { db, findUnique } = makeMockDb(voter);
+		const { db, findUnique } = makeMockVoterDb(voter);
 
 		const result = await checkVoterEligibility(
 			db,
@@ -68,7 +155,7 @@ describe("checkVoterEligibility", () => {
 			hasVoted: false,
 			election: makeElection(),
 		};
-		const { db, findUnique } = makeMockDb(voter);
+		const { db, findUnique } = makeMockVoterDb(voter);
 
 		const result = await checkVoterEligibility(
 			db,
@@ -93,7 +180,7 @@ describe("checkVoterEligibility", () => {
 	});
 
 	it("rejects missing voters and deleted elections", async () => {
-		const missing = makeMockDb(null);
+		const missing = makeMockVoterDb(null);
 		const missingResult = await checkVoterEligibility(
 			missing.db,
 			"election-1",
@@ -102,7 +189,7 @@ describe("checkVoterEligibility", () => {
 		expect(missingResult.eligible).toBe(false);
 		expect(missingResult.error?.code).toBe(VoteErrorCode.NOT_ELIGIBLE);
 
-		const deleted = makeMockDb({
+		const deleted = makeMockVoterDb({
 			id: "voter-1",
 			hasVoted: false,
 			election: makeElection({ deletedAt: new Date() }),
@@ -117,7 +204,7 @@ describe("checkVoterEligibility", () => {
 	});
 
 	it("rejects voters who have already voted or outside active window", async () => {
-		const voted = makeMockDb({
+		const voted = makeMockVoterDb({
 			id: "voter-1",
 			hasVoted: true,
 			election: makeElection(),
@@ -127,7 +214,7 @@ describe("checkVoterEligibility", () => {
 				.error?.code,
 		).toBe(VoteErrorCode.ALREADY_VOTED);
 
-		const paused = makeMockDb({
+		const paused = makeMockVoterDb({
 			id: "voter-1",
 			hasVoted: false,
 			election: makeElection({ isActive: false }),
@@ -137,7 +224,7 @@ describe("checkVoterEligibility", () => {
 				.error?.code,
 		).toBe(VoteErrorCode.ELECTION_NOT_ACTIVE);
 
-		const future = makeMockDb({
+		const future = makeMockVoterDb({
 			id: "voter-1",
 			hasVoted: false,
 			election: makeElection({ startTime: new Date(Date.now() + 60_000) }),
@@ -147,7 +234,7 @@ describe("checkVoterEligibility", () => {
 				.error?.code,
 		).toBe(VoteErrorCode.ELECTION_NOT_STARTED);
 
-		const past = makeMockDb({
+		const past = makeMockVoterDb({
 			id: "voter-1",
 			hasVoted: false,
 			election: makeElection({ endTime: new Date(Date.now() - 1_000) }),
@@ -156,5 +243,85 @@ describe("checkVoterEligibility", () => {
 			(await checkVoterEligibility(past.db, "election-1", "ada@uoguelph.ca"))
 				.error?.code,
 		).toBe(VoteErrorCode.ELECTION_ENDED);
+	});
+});
+
+describe("getEligibleBallots", () => {
+	const electionBallots = [
+		makeBallot({ id: "exec", type: "EXECUTIVE" }),
+		makeBallot({ id: "coe-dir", type: "DIRECTOR", college: "COE" }),
+		makeBallot({ id: "cbs-dir", type: "DIRECTOR", college: "CBS" }),
+		makeBallot({ id: "ref", type: "REFERENDUM" }),
+	];
+
+	it("caches all election ballots on miss and filters per voter college in memory", async () => {
+		const { db, findMany } = makeFakeBallotDb(electionBallots);
+
+		const coeBallots = await getEligibleBallots(db, "e1", "COE");
+		expect(coeBallots.map((b) => b.id)).toEqual(["exec", "coe-dir", "ref"]);
+		expect(findMany).toHaveBeenCalledTimes(1);
+		expect(setCachedElectionBallots).toHaveBeenCalledWith(
+			"e1",
+			"0",
+			electionBallots,
+		);
+
+		// A voter from a different college hits the same cache without querying DB
+		const cbsBallots = await getEligibleBallots(db, "e1", "cbs");
+		expect(cbsBallots.map((b) => b.id)).toEqual(["exec", "cbs-dir", "ref"]);
+		expect(findMany).toHaveBeenCalledTimes(1);
+	});
+
+	it("refetches from DB after the ballots cache is invalidated", async () => {
+		const { db, findMany } = makeFakeBallotDb(electionBallots);
+
+		await getEligibleBallots(db, "e1", "COE");
+		expect(findMany).toHaveBeenCalledTimes(1);
+
+		await invalidateElectionBallots("e1");
+
+		await getEligibleBallots(db, "e1", "COE");
+		expect(findMany).toHaveBeenCalledTimes(2);
+	});
+
+	it("caches an empty ballot list without hitting DB again", async () => {
+		const { db, findMany } = makeFakeBallotDb([]);
+
+		expect(await getEligibleBallots(db, "e1", "COE")).toEqual([]);
+		expect(await getEligibleBallots(db, "e1", "CBS")).toEqual([]);
+		expect(findMany).toHaveBeenCalledTimes(1);
+	});
+
+	it("falls back to DB when Redis read fails and skips writing without a version", async () => {
+		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		const { db, findMany } = makeFakeBallotDb(electionBallots);
+		cacheState.getError = new Error("Redis read failed");
+
+		const result = await getEligibleBallots(db, "e1", "COE");
+		expect(result.map((b) => b.id)).toEqual(["exec", "coe-dir", "ref"]);
+		expect(getCachedElectionBallots).toHaveBeenCalledTimes(1);
+		expect(findMany).toHaveBeenCalledTimes(1);
+		expect(setCachedElectionBallots).not.toHaveBeenCalled();
+		expect(errorSpy).toHaveBeenCalledWith(
+			"[ballots-cache] getCachedElectionBallots failed:",
+			expect.any(Error),
+		);
+		errorSpy.mockRestore();
+	});
+
+	it("returns DB ballots even when writing to Redis fails", async () => {
+		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		const { db, findMany } = makeFakeBallotDb(electionBallots);
+		cacheState.setError = new Error("Redis write failed");
+
+		const result = await getEligibleBallots(db, "e1", "COE");
+		expect(result.map((b) => b.id)).toEqual(["exec", "coe-dir", "ref"]);
+		expect(findMany).toHaveBeenCalledTimes(1);
+		expect(setCachedElectionBallots).toHaveBeenCalledTimes(1);
+		expect(errorSpy).toHaveBeenCalledWith(
+			"[ballots-cache] setCachedElectionBallots failed:",
+			expect.any(Error),
+		);
+		errorSpy.mockRestore();
 	});
 });

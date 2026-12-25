@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { notDeleted } from "@/lib/elections/queries";
 import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
 
 /**
@@ -13,12 +14,11 @@ export const voterRouter = createTRPCRouter({
 	checkEligibility: protectedProcedure
 		.input(z.object({ electionId: z.string() }))
 		.query(async ({ ctx, input }) => {
-			const voter = await ctx.db.eligibleVoter.findUnique({
+			const voter = await ctx.db.eligibleVoter.findFirst({
 				where: {
-					electionId_email: {
-						electionId: input.electionId,
-						email: ctx.session.user.email ?? "",
-					},
+					electionId: input.electionId,
+					email: ctx.session.user.email ?? "",
+					election: notDeleted,
 				},
 				select: {
 					hasVoted: true,
