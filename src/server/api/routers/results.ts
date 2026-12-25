@@ -1,12 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import {
-	assertElectionNotDeleted,
-	buildCollegeEligibleMap,
-	buildCollegeVotedMap,
-	notDeleted,
-} from "@/lib/elections/queries";
+import { assertElectionNotDeleted, notDeleted } from "@/lib/elections/queries";
 import { invalidateCachedResults } from "@/lib/results/invalidate";
 import {
 	getCachedElectionResults,
@@ -39,7 +34,14 @@ async function computeElectionResults(db: PrismaClient, electionId: string) {
 			message: "Election not found",
 		});
 	}
-	const { election, ballots, eligibleVotersCount, votedCount } = data;
+	const {
+		election,
+		ballots,
+		eligibleVotersCount,
+		votedCount,
+		collegeEligibleMap,
+		collegeVotedMap,
+	} = data;
 
 	let settings = await db.globalSettings.findUnique({
 		where: { id: "global" },
@@ -54,10 +56,6 @@ async function computeElectionResults(db: PrismaClient, electionId: string) {
 			},
 		});
 	}
-	const [collegeEligibleMap, collegeVotedMap] = await Promise.all([
-		buildCollegeEligibleMap(db, electionId),
-		buildCollegeVotedMap(db, electionId),
-	]);
 
 	const results = calculateElectionResults(
 		election,
@@ -149,10 +147,11 @@ export const resultsRouter = createTRPCRouter({
 	getElectionResults: publicProcedure
 		.input(z.object({ electionId: z.string() }))
 		.query(async ({ ctx, input }) => {
+			const session = await ctx.getSession();
 			const isAdmin =
-				ctx.session?.user.role === "ADMIN" || ctx.session?.user.role === "CRO";
+				session?.user.role === "ADMIN" || session?.user.role === "CRO";
 			// Only the CRO records draws by lot (see recordTieBreakDraw)
-			const canDecideTies = ctx.session?.user.role === "CRO";
+			const canDecideTies = session?.user.role === "CRO";
 
 			let cached: CachedResultsPayload | null = null;
 			// Cache version seen before reading the database; results computed

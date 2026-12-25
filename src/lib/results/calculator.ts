@@ -8,8 +8,16 @@ import {
 	type TieBreakRule,
 } from "./ranked-choice";
 
-/** Minimal vote shape needed for results calculation (avoids loading full Vote in large elections) */
-export type VoteForResults = Pick<Vote, "id" | "voteData">;
+/**
+ * Minimal vote shape needed for results calculation (avoids loading full Vote in large elections).
+ * When votes are aggregated in SQL (`GROUP BY "ballotId", "voteData"`), `count` holds the number
+ * of identical ballots represented by this entry (defaults to 1).
+ */
+export type VoteForResults = {
+	id?: Vote["id"];
+	voteData: Vote["voteData"];
+	count?: number;
+};
 
 /** Withdrawn or disqualified; votes count for quorum only, not for candidate totals */
 export type CandidateResultStatus = "ACTIVE" | "WITHDRAWN" | "DISQUALIFIED";
@@ -166,7 +174,10 @@ export function calculateBallotResults(
 	},
 	rule: TieBreakRule = "AUSTRALIAN",
 ): PartialBallotResult {
-	const totalVotes = ballot.votes.length;
+	const totalVotes = ballot.votes.reduce(
+		(sum, vote) => sum + (vote.count ?? 1),
+		0,
+	);
 
 	// Check if this is single candidate (YES/NO) or ranked choice
 	const isSingleCandidate = ballot.candidates.length === 1;
@@ -182,11 +193,12 @@ export function calculateBallotResults(
 		let noVotes = 0;
 
 		for (const vote of ballot.votes) {
+			const weight = vote.count ?? 1;
 			const voteData = vote.voteData as { type: string };
 			if (voteData.type === "YES") {
-				yesVotes++;
+				yesVotes += weight;
 			} else if (voteData.type === "NO") {
-				noVotes++;
+				noVotes += weight;
 			}
 		}
 
@@ -225,15 +237,16 @@ export function calculateBallotResults(
 
 	// Multiple candidates: use ranked choice voting
 	const rankedVotes: RankedVote[] = ballot.votes
-		.map((vote) => {
+		.map((vote): RankedVote | null => {
 			const voteData = vote.voteData as
 				| { type: "RANKED"; rankings: string[] }
 				| { type: string };
 
 			if (voteData.type === "RANKED" && "rankings" in voteData) {
 				return {
-					voteId: vote.id,
+					...(vote.id !== undefined ? { voteId: vote.id } : {}),
 					rankings: voteData.rankings,
+					...(vote.count !== undefined ? { weight: vote.count } : {}),
 				};
 			}
 			return null;
@@ -333,8 +346,14 @@ export function calculateBallotResults(
 		const candidateScores = new Map<string, number>();
 		const ineligibleSet = new Set(ineligibleCandidateIds);
 		const eligibleCount = ballot.candidates.length - ineligibleSet.size;
+		const totalRankedVotes = rankedVotes.reduce(
+			(sum, vote) => sum + (vote.weight ?? 1),
+			0,
+		);
 
 		for (const vote of rankedVotes) {
+			const weight = vote.weight ?? 1;
+			if (weight <= 0) continue;
 			// Build effective ranking: only eligible candidates, preserving order
 			const eligibleRanking = vote.rankings.filter(
 				(id) => !ineligibleSet.has(id),
@@ -343,7 +362,7 @@ export function calculateBallotResults(
 			for (let i = 0; i < eligibleRanking.length; i++) {
 				const candidateId = eligibleRanking[i];
 				if (candidateId) {
-					const points = Math.max(0, eligibleCount - i);
+					const points = Math.max(0, eligibleCount - i) * weight;
 					candidateScores.set(
 						candidateId,
 						(candidateScores.get(candidateId) ?? 0) + points,
@@ -402,7 +421,7 @@ export function calculateBallotResults(
 					if (c.score === cutoff.score) c.isTied = true;
 				}
 			}
-		} else if (cutoff && rankedVotes.length > 0) {
+		} else if (cutoff && totalRankedVotes > 0) {
 			const level = (a: CandidateResult, b: CandidateResult) =>
 				(a.score ?? 0) === (b.score ?? 0) && a.votes === b.votes;
 			// Candidates level with the last seat on both score and first choices
@@ -549,18 +568,22 @@ export function calculateBallotResults(
 export function calculateReferendumResults(
 	ballot: Ballot & { votes: VoteForResults[] },
 ): PartialBallotResult {
-	const totalVotes = ballot.votes.length;
+	const totalVotes = ballot.votes.reduce(
+		(sum, vote) => sum + (vote.count ?? 1),
+		0,
+	);
 
 	// Count YES and NO votes
 	let yesVotes = 0;
 	let noVotes = 0;
 
 	for (const vote of ballot.votes) {
+		const weight = vote.count ?? 1;
 		const voteData = vote.voteData as { type: string };
 		if (voteData.type === "YES") {
-			yesVotes++;
+			yesVotes += weight;
 		} else if (voteData.type === "NO") {
-			noVotes++;
+			noVotes += weight;
 		}
 	}
 

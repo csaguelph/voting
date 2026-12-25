@@ -1,4 +1,3 @@
-import type { PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
@@ -6,60 +5,20 @@ import {
 	buildMerkleTree,
 	generateElectionMerkleTree,
 	generateMerkleProof,
-	getMerkleRoot,
 	getMerkleTreeStats,
 	type MerkleProofData,
 	verifyMerkleProof,
 } from "@/lib/crypto/merkle";
 import { notDeleted } from "@/lib/elections/queries";
 import {
+	getTreeVoteHashes,
+	rebuildPublishedTree,
+} from "@/server/api/routers/proof-tree";
+import {
 	adminProcedure,
 	createTRPCRouter,
 	publicProcedure,
 } from "@/server/api/trpc";
-
-/**
- * Vote hashes in the order an election's Merkle tree is built from. Vote
- * timestamps aren't unique, so id breaks ties; ordering by timestamp alone
- * lets the database return ties in a different order later (e.g. after a
- * table rewrite), and a rebuilt tree would no longer match the published
- * root. `limit` restricts the tree to the votes it was originally built from.
- */
-async function getTreeVoteHashes(
-	db: Pick<PrismaClient, "vote">,
-	electionId: string,
-	limit?: number | null,
-): Promise<string[]> {
-	const votes = await db.vote.findMany({
-		where: { electionId },
-		select: { voteHash: true },
-		orderBy: [{ timestamp: "asc" }, { id: "asc" }],
-		take: limit ?? undefined,
-	});
-	return votes.map((v) => v.voteHash);
-}
-
-/**
- * Rebuild an election's published Merkle tree. Refuses if it no longer
- * matches the stored root, so proofs are never issued against a different
- * root than the one that was published.
- */
-async function rebuildPublishedTree(
-	db: PrismaClient,
-	electionId: string,
-	published: { merkleRoot: string; merkleTreeVoteCount: number | null },
-) {
-	const tree = buildMerkleTree(
-		await getTreeVoteHashes(db, electionId, published.merkleTreeVoteCount),
-	);
-	if (getMerkleRoot(tree) !== published.merkleRoot) {
-		throw new TRPCError({
-			code: "INTERNAL_SERVER_ERROR",
-			message: "The election's votes no longer match its published Merkle root",
-		});
-	}
-	return tree;
-}
 
 /**
  * Proof router

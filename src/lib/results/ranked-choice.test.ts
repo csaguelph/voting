@@ -443,6 +443,156 @@ describe("calculateRankedChoice", () => {
 			);
 		});
 	});
+
+	describe("weighted (aggregated) votes", () => {
+		const aggregateVotes = (expanded: RankedVote[]): RankedVote[] => {
+			const grouped = new Map<string, { rankings: string[]; weight: number }>();
+			for (const vote of expanded) {
+				const key = JSON.stringify(vote.rankings);
+				const entry = grouped.get(key);
+				if (entry) {
+					entry.weight += vote.weight ?? 1;
+				} else {
+					grouped.set(key, {
+						rankings: vote.rankings,
+						weight: vote.weight ?? 1,
+					});
+				}
+			}
+			return Array.from(grouped.values());
+		};
+
+		it("matches expanded ballots across multi-round eliminations and exhausted votes", () => {
+			const expanded = [
+				...ballots(7, ["a"]),
+				...ballots(6, ["b"]),
+				...ballots(3, ["c", "b"]),
+				...ballots(2, ["d", "c", "b"]),
+				...ballots(2, ["d"]),
+			];
+			const weighted: RankedVote[] = [
+				{ rankings: ["a"], weight: 7 },
+				{ rankings: ["b"], weight: 6 },
+				{ rankings: ["c", "b"], weight: 3 },
+				{ rankings: ["d", "c", "b"], weight: 2 },
+				{ rankings: ["d"], weight: 2 },
+			];
+
+			const expandedResult = calculateRankedChoice(expanded, [
+				"a",
+				"b",
+				"c",
+				"d",
+			]);
+			const weightedResult = calculateRankedChoice(weighted, [
+				"a",
+				"b",
+				"c",
+				"d",
+			]);
+
+			expect(weightedResult).toEqual(expandedResult);
+			expect(weightedResult.totalVotes).toBe(20);
+		});
+
+		it("matches expanded ballots with withdrawn candidates", () => {
+			const expanded = [
+				...ballots(4, ["x", "b"]),
+				...ballots(3, ["a"]),
+				...ballots(2, ["b"]),
+			];
+			const weighted: RankedVote[] = [
+				{ rankings: ["x", "b"], weight: 4 },
+				{ rankings: ["a"], weight: 3 },
+				{ rankings: ["b"], weight: 2 },
+			];
+
+			expect(calculateRankedChoice(weighted, ["a", "b", "x"], ["x"])).toEqual(
+				calculateRankedChoice(expanded, ["a", "b", "x"], ["x"]),
+			);
+		});
+
+		it("matches expanded ballots on ties, lookbacks, lot draws, and LEGACY rule", () => {
+			const expanded = [
+				...ballots(4, ["m"]),
+				...ballots(2, ["a", "b"]),
+				...ballots(2, ["b"]),
+			];
+			const weighted: RankedVote[] = [
+				{ rankings: ["m"], weight: 4 },
+				{ rankings: ["a", "b"], weight: 2 },
+				{ rankings: ["b"], weight: 2 },
+			];
+
+			// Pending lot tie
+			expect(calculateRankedChoice(weighted, ["m", "a", "b"])).toEqual(
+				calculateRankedChoice(expanded, ["m", "a", "b"]),
+			);
+
+			// Resolved by lot + subsequent PREVIOUS_COUNT tie-break
+			const draw = [
+				{ round: 1, candidateIds: ["a", "b"], excludedCandidateId: "a" },
+			];
+			expect(
+				calculateRankedChoice(weighted, ["m", "a", "b"], [], draw),
+			).toEqual(calculateRankedChoice(expanded, ["m", "a", "b"], [], draw));
+
+			// LEGACY tie-break rule
+			expect(
+				calculateRankedChoice(weighted, ["m", "a", "b"], [], [], "LEGACY"),
+			).toEqual(
+				calculateRankedChoice(expanded, ["m", "a", "b"], [], [], "LEGACY"),
+			);
+		});
+
+		it("treats zero-weight votes as absent", () => {
+			expect(
+				calculateRankedChoice([{ rankings: ["a"], weight: 0 }], ["a", "b"]),
+			).toEqual(calculateRankedChoice([], ["a", "b"]));
+
+			expect(
+				calculateRankedChoice(
+					[
+						{ rankings: ["a"], weight: 3 },
+						{ rankings: ["b"], weight: 0 },
+					],
+					["a", "b"],
+				),
+			).toEqual(calculateRankedChoice(ballots(3, ["a"]), ["a", "b"]));
+		});
+
+		it("produces identical results to expanded votes for arbitrary elections", () => {
+			const candidatePool = ["a", "b", "c", "d", "e"];
+			const election = fc
+				.subarray(candidatePool, { minLength: 2 })
+				.chain((candidates) =>
+					fc.record({
+						candidates: fc.constant(candidates),
+						ineligible: fc.subarray(candidates, {
+							maxLength: candidates.length - 1,
+						}),
+						rankings: fc.array(
+							fc.shuffledSubarray(candidates, { minLength: 1 }),
+							{ minLength: 0, maxLength: 60 },
+						),
+					}),
+				)
+				.map(({ candidates, ineligible, rankings }) => ({
+					candidates,
+					ineligible,
+					votes: rankings.map((r, i) => ({ voteId: `v${i}`, rankings: r })),
+				}));
+
+			fc.assert(
+				fc.property(election, ({ candidates, ineligible, votes }) => {
+					const weighted = aggregateVotes(votes);
+					expect(
+						calculateRankedChoice(weighted, candidates, ineligible),
+					).toEqual(calculateRankedChoice(votes, candidates, ineligible));
+				}),
+			);
+		});
+	});
 });
 
 describe("describeRound", () => {

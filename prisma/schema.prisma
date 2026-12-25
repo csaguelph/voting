@@ -201,7 +201,8 @@ model Vote {
 
     @@index([electionId])
     @@index([ballotId])
-    @@index([voteHash])
+    @@index([electionId, id])
+    @@index([electionId, timestamp, id])
     @@map("votes")
 }
 
@@ -232,12 +233,13 @@ model EligibleVoter {
     @@unique([electionId, email])
     @@unique([electionId, studentId])
     @@unique([electionId, studentIdHash])
-    @@index([electionId])
     @@index([email])
-    @@index([studentId])
     @@index([studentIdHash])
     @@index([college])
     @@index([hasVoted])
+    @@index([electionId, hasVoted])
+    @@index([electionId, college, hasVoted])
+    @@index([electionId, votedAt])
     @@map("eligible_voters")
 }
 
@@ -252,6 +254,7 @@ model AuditLog {
 
     @@index([electionId])
     @@index([timestamp])
+    @@index([electionId, timestamp])
     @@map("audit_logs")
 }
 
