@@ -75,6 +75,72 @@ async function computeElectionResults(db: PrismaClient, electionId: string) {
 	return { election, results };
 }
 
+type ComputedElectionResults = Awaited<
+	ReturnType<typeof computeElectionResults>
+>;
+
+type CachedResultsPayload = ElectionResults & {
+	startTime: Date;
+	endTime: Date;
+	// Deleted elections' results are kept, but only admins see them
+	isDeleted: boolean;
+};
+
+function buildCachedResultsPayload(
+	election: ComputedElectionResults["election"],
+	results: ElectionResults,
+): CachedResultsPayload {
+	return {
+		...results,
+		startTime: election.startTime,
+		endTime: election.endTime,
+		isDeleted: election.deletedAt !== null,
+	};
+}
+
+type InFlightComputation = {
+	promise: Promise<ComputedElectionResults>;
+	cacheWriteStarted: boolean;
+};
+
+/**
+ * Coalesce concurrent cache-miss computations for the same (electionId, cacheVersion)
+ * so a burst of visitors shares a single DB calculation instead of stampeding Postgres.
+ * Keyed by version so requests observing a newer version (e.g. after a disqualification
+ * bumps the version) never share an in-flight computation started under an older version.
+ */
+const inFlightComputations = new Map<string, InFlightComputation>();
+
+function computeElectionResultsSingleFlight(
+	db: PrismaClient,
+	electionId: string,
+	cacheVersion: string | null,
+): InFlightComputation {
+	if (cacheVersion === null) {
+		return {
+			promise: computeElectionResults(db, electionId),
+			cacheWriteStarted: false,
+		};
+	}
+
+	const key = `${electionId}:${cacheVersion}`;
+	const existing = inFlightComputations.get(key);
+	if (existing) {
+		return existing;
+	}
+
+	const entry: InFlightComputation = {
+		promise: computeElectionResults(db, electionId).finally(() => {
+			if (inFlightComputations.get(key) === entry) {
+				inFlightComputations.delete(key);
+			}
+		}),
+		cacheWriteStarted: false,
+	};
+	inFlightComputations.set(key, entry);
+	return entry;
+}
+
 export const resultsRouter = createTRPCRouter({
 	/**
 	 * Get election results
@@ -88,18 +154,12 @@ export const resultsRouter = createTRPCRouter({
 			// Only the CRO records draws by lot (see recordTieBreakDraw)
 			const canDecideTies = ctx.session?.user.role === "CRO";
 
-			type CachedPayload = ElectionResults & {
-				startTime: Date;
-				endTime: Date;
-				// Deleted elections' results are kept, but only admins see them
-				isDeleted: boolean;
-			};
-			let cached: CachedPayload | null = null;
+			let cached: CachedResultsPayload | null = null;
 			// Cache version seen before reading the database; results computed
 			// below are cached under it (see results-cache.ts)
 			let cacheVersion: string | null = null;
 			try {
-				const read = await getCachedElectionResults<CachedPayload>(
+				const read = await getCachedElectionResults<CachedResultsPayload>(
 					input.electionId,
 				);
 				cached = read.value;
@@ -110,13 +170,13 @@ export const resultsRouter = createTRPCRouter({
 			if (cached) {
 				// The cache is cleared on a best-effort basis, so it can hold
 				// results from before the election was deleted. Ask the database
-				// whether the public may still see them.
+				// whether the public may still see them (PK lookup).
 				if (!isAdmin) {
-					const live = await ctx.db.election.findFirst({
-						where: { id: input.electionId, ...notDeleted },
-						select: { id: true },
+					const election = await ctx.db.election.findUnique({
+						where: { id: input.electionId },
+						select: { deletedAt: true },
 					});
-					if (!live) {
+					if (!election || election.deletedAt !== null) {
 						throw new TRPCError({
 							code: "NOT_FOUND",
 							message: "Election not found",
@@ -133,11 +193,13 @@ export const resultsRouter = createTRPCRouter({
 				return { ...cached, isAdmin, canDecideTies };
 			}
 
-			// Cache miss or Redis error: single DB fetch and compute
-			const { election, results } = await computeElectionResults(
+			// Cache miss or Redis error: single-flight DB fetch and compute per cache version
+			const computation = computeElectionResultsSingleFlight(
 				ctx.db,
 				input.electionId,
+				cacheVersion,
 			);
+			const { election, results } = await computation.promise;
 			if (election.deletedAt && !isAdmin) {
 				throw new TRPCError({
 					code: "NOT_FOUND",
@@ -152,14 +214,10 @@ export const resultsRouter = createTRPCRouter({
 				});
 			}
 
-			const payload = {
-				...results,
-				startTime: election.startTime,
-				endTime: election.endTime,
-				isDeleted: election.deletedAt !== null,
-			};
-			try {
-				if (cacheVersion !== null) {
+			const payload = buildCachedResultsPayload(election, results);
+			if (cacheVersion !== null && !computation.cacheWriteStarted) {
+				computation.cacheWriteStarted = true;
+				try {
 					await setCachedElectionResults(
 						input.electionId,
 						cacheVersion,
@@ -169,9 +227,12 @@ export const resultsRouter = createTRPCRouter({
 							isPublished: election.isPublished,
 						},
 					);
+				} catch (err) {
+					console.error(
+						"[results-cache] setCachedElectionResults failed:",
+						err,
+					);
 				}
-			} catch (err) {
-				console.error("[results-cache] setCachedElectionResults failed:", err);
 			}
 
 			return { ...payload, isAdmin, canDecideTies };
@@ -323,10 +384,45 @@ export const resultsRouter = createTRPCRouter({
 				},
 			});
 
+			let invalidated = false;
 			try {
 				await invalidateElectionResults(input.electionId);
+				invalidated = true;
 			} catch (err) {
 				console.error("[results-cache] invalidateElectionResults failed:", err);
+			}
+
+			// Pre-warm the cache under the freshly bumped version so the first wave
+			// of public visitors hits Redis instead of computing from Postgres.
+			if (invalidated) {
+				try {
+					const read = await getCachedElectionResults<CachedResultsPayload>(
+						input.electionId,
+					);
+					if (read.value === null) {
+						const computation = computeElectionResultsSingleFlight(
+							ctx.db,
+							input.electionId,
+							read.version,
+						);
+						const { election: freshElection, results } =
+							await computation.promise;
+						if (!computation.cacheWriteStarted) {
+							computation.cacheWriteStarted = true;
+							await setCachedElectionResults(
+								input.electionId,
+								read.version,
+								buildCachedResultsPayload(freshElection, results),
+								{
+									isFinalized: true,
+									isPublished: true,
+								},
+							);
+						}
+					}
+				} catch (err) {
+					console.error("[results-cache] pre-warm on publish failed:", err);
+				}
 			}
 
 			// Create audit log

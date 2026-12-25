@@ -3,16 +3,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const store = vi.hoisted(() => ({
 	values: new Map<string, string>(),
 	ttls: new Map<string, number>(),
+	evalCalls: 0,
 }));
 
 // Minimal in-memory Redis with the commands the cache uses
 vi.mock("@upstash/redis", () => ({
 	Redis: class {
-		async mget(...keys: string[]) {
-			return keys.map((k) => store.values.get(k) ?? null);
-		}
-		async get(key: string) {
-			return store.values.get(key) ?? null;
+		async eval(_script: string, keys: string[], args: string[]) {
+			store.evalCalls += 1;
+			const [globalKey, electionKey] = keys;
+			const [prefix] = args;
+			const globalVersion =
+				(globalKey ? store.values.get(globalKey) : null) ?? "0";
+			const electionVersion =
+				(electionKey ? store.values.get(electionKey) : null) ?? "0";
+			const version = `${globalVersion}.${electionVersion}`;
+			const raw = store.values.get(`${prefix ?? ""}${version}`) ?? null;
+			return [version, raw];
 		}
 		async set(key: string, value: string, opts: { ex: number }) {
 			store.values.set(key, value);
@@ -45,6 +52,7 @@ async function cacheFresh(electionId: string, value: unknown) {
 beforeEach(() => {
 	store.values.clear();
 	store.ttls.clear();
+	store.evalCalls = 0;
 });
 
 describe("results cache", () => {
@@ -108,5 +116,21 @@ describe("results cache", () => {
 		});
 		expect(store.ttls.get(`election-results:e1:${version}`)).toBe(300);
 		expect(store.ttls.get(`election-results:e2:${version}`)).toBe(86_400);
+	});
+
+	it("reads versions and cached value in a single Redis eval round-trip", async () => {
+		const miss = await getCachedElectionResults("e1");
+		expect(miss).toEqual({ value: null, version: "0.0" });
+		expect(store.evalCalls).toBe(1);
+
+		await setCachedElectionResults(
+			"e1",
+			miss.version,
+			{ totalVoted: 42 },
+			live,
+		);
+		const hit = await getCachedElectionResults("e1");
+		expect(hit).toEqual({ value: { totalVoted: 42 }, version: "0.0" });
+		expect(store.evalCalls).toBe(2);
 	});
 });
