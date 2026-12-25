@@ -186,6 +186,9 @@ type BallotSelection = { ballotId: string; voteData: CastVoteData };
  *
  * A ballot left blank counts as abstaining. Returns a vote for every ballot the
  * voter may vote on, in ballot order, or the first problem found.
+ *
+ * Reads the ballots from Postgres, not the cache: a voter only gets one
+ * submission, so it can't be checked against ballots that may be out of date.
  */
 export async function completeBallotSelections(
 	db: PrismaClient,
@@ -193,10 +196,19 @@ export async function completeBallotSelections(
 	voterCollege: string,
 	votes: BallotSelection[],
 ): Promise<BallotSelection[] | VoteValidationError> {
-	const eligibleBallots = await getEligibleBallots(
-		db,
-		electionId,
-		voterCollege,
+	const electionBallots = await db.ballot.findMany({
+		where: { electionId },
+		select: {
+			id: true,
+			title: true,
+			type: true,
+			college: true,
+			candidates: { select: { id: true } },
+		},
+		orderBy: BALLOT_ORDER,
+	});
+	const eligibleBallots = electionBallots.filter((ballot) =>
+		isOnVotersBallot(ballot, voterCollege),
 	);
 	const ballotsById = new Map(eligibleBallots.map((b) => [b.id, b]));
 	const selections = new Map<string, CastVoteData>();
@@ -291,7 +303,8 @@ export type ElectionBallotWithCandidates = Prisma.BallotGetPayload<{
 }>;
 
 /**
- * Get eligible ballots for a voter.
+ * Get eligible ballots to show a voter. Submissions are checked by
+ * `completeBallotSelections`, which doesn't use the cache.
  * Reads all ballots+candidates for the election from Upstash Redis (falling
  * back to Postgres on a cache miss or Redis outage) and filters to this
  * voter's college in memory.

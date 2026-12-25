@@ -201,7 +201,6 @@ model Vote {
 
     @@index([electionId])
     @@index([ballotId])
-    @@index([electionId, id])
     @@index([electionId, timestamp, id])
     @@map("votes")
 }

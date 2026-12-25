@@ -84,8 +84,8 @@ export async function getTreeVoteHashes(
  *
  * Refuses if the rebuilt tree no longer matches the stored root, so proofs
  * are never issued against a different root than the one that was published.
- * The cache is populated only after that root check succeeds — never during
- * `generateMerkleTree`, and never consulted by `getTreeStats` (which checks
+ * The cache is populated only after that root check succeeds, never during
+ * `generateMerkleTree`, and is never consulted by `getTreeStats` (which checks
  * database integrity live).
  */
 export async function rebuildPublishedTree(

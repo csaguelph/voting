@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -69,6 +69,16 @@ export function CSVUpload({ electionId }: { electionId: string }) {
 	const utils = api.useUtils();
 
 	const importVoters = api.admin.importVoters.useMutation();
+
+	// The upload runs in this tab, so closing it would leave the rest of the
+	// voters out: have the browser ask first
+	useEffect(() => {
+		if (!importing) return;
+		const askBeforeLeaving = (event: BeforeUnloadEvent) =>
+			event.preventDefault();
+		window.addEventListener("beforeunload", askBeforeLeaving);
+		return () => window.removeEventListener("beforeunload", askBeforeLeaving);
+	}, [importing]);
 
 	const refreshVoterViews = async () => {
 		await Promise.all([

@@ -43,3 +43,50 @@ describe("ballot.deleteCandidate", () => {
 		);
 	});
 });
+
+describe("ballot.delete", () => {
+	it("waits for a vote still being recorded, then refuses", async () => {
+		const election = await createElection();
+		const ballot = await createBallot(election.id, { type: "REFERENDUM" });
+		const { caller } = await signedInAs("ADMIN");
+
+		// Stand-in for a castVotes request: it holds the same share lock, and
+		// its vote isn't visible to others until it commits
+		let voteWritten!: () => void;
+		let commitVote!: () => void;
+		const written = new Promise<void>((r) => {
+			voteWritten = r;
+		});
+		const mayCommit = new Promise<void>((r) => {
+			commitVote = r;
+		});
+		const inFlightVote = db.$transaction(async (tx) => {
+			await tx.$queryRaw`SELECT 1 FROM elections WHERE id = ${election.id} FOR SHARE`;
+			await tx.vote.create({
+				data: {
+					electionId: election.id,
+					ballotId: ballot.id,
+					voteData: { type: "YES" },
+					voteHash: "in-flight-vote",
+				},
+			});
+			voteWritten();
+			await mayCommit;
+		});
+		await written;
+
+		const deletion = caller.ballot.delete({ id: ballot.id }).then(
+			() => null,
+			(e: unknown) => e,
+		);
+		// Long enough for the deletion to reach the lock
+		await new Promise((r) => setTimeout(r, 300));
+		commitVote();
+		await inFlightVote;
+
+		const error = await deletion;
+		expect(error).toBeInstanceOf(TRPCError);
+		expect((error as TRPCError).code).toBe("BAD_REQUEST");
+		expect(await db.vote.count({ where: { ballotId: ballot.id } })).toBe(1);
+	});
+});

@@ -67,7 +67,7 @@ function makeFetchedElection(
 }
 
 function makeMockDb() {
-	return {
+	const db = {
 		election: {
 			findUnique: vi.fn(),
 			findFirst: vi.fn(),
@@ -85,6 +85,10 @@ function makeMockDb() {
 		auditLog: {
 			create: vi.fn(async () => ({ id: "audit-1" })),
 		},
+	};
+	return {
+		...db,
+		$transaction: vi.fn((run: (tx: typeof db) => Promise<unknown>) => run(db)),
 	};
 }
 

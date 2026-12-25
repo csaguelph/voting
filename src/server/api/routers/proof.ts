@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
@@ -58,7 +59,7 @@ export const proofRouter = createTRPCRouter({
 			// lock on it while recording, so this waits for votes already in
 			// progress, and any that arrive afterwards see the published root and
 			// are refused.
-			const published = await ctx.db.$transaction(async (tx) => {
+			const publishTree = async (tx: Prisma.TransactionClient) => {
 				const [locked] = await tx.$queryRaw<{ merkleRoot: string | null }[]>`
 					SELECT "merkleRoot" FROM elections
 					WHERE id = ${input.electionId}
@@ -97,6 +98,11 @@ export const proofRouter = createTRPCRouter({
 					treeDepth,
 					generatedAt: updatedElection.merkleTreeGeneratedAt,
 				};
+			};
+			// Reading and hashing every vote of a large election can take longer
+			// than Prisma's default limit of 5 seconds
+			const published = await ctx.db.$transaction(publishTree, {
+				timeout: 60_000,
 			});
 
 			await ctx.db.auditLog.create({

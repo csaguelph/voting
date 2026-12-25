@@ -561,6 +561,8 @@ export const adminRouter = createTRPCRouter({
 				});
 			}
 
+			// Taken before the queries, so every vote up to this time is counted
+			const lastUpdated = new Date();
 			const [election, existingSettings, voterRows, votedByDay] =
 				await Promise.all([
 					// Get election with ballots
@@ -674,7 +676,7 @@ export const adminRouter = createTRPCRouter({
 				/** Students who voted on each day (YYYY-MM-DD, Toronto time) */
 				votedByDay,
 				endTime: election.endTime,
-				lastUpdated: new Date(),
+				lastUpdated,
 			};
 		}),
 
