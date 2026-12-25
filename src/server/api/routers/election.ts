@@ -74,12 +74,12 @@ export const electionRouter = createTRPCRouter({
 	 * Get elections for authenticated user
 	 */
 	getMyElections: protectedProcedure.query(async ({ ctx }) => {
-		// Find elections where user is an eligible voter (omit encrypted studentId
-		// so past elections aren't decrypted unnecessarily)
+		// Find elections where user is an eligible voter (select only needed fields
+		// in a single query rather than adding a second DB round-trip)
 		const eligibleVoters = await ctx.db.eligibleVoter.findMany({
 			where: { email: ctx.session.user.email ?? "", election: notDeleted },
 			select: {
-				id: true,
+				studentId: true,
 				college: true,
 				firstName: true,
 				lastName: true,
@@ -114,11 +114,7 @@ export const electionRouter = createTRPCRouter({
 			return [];
 		}
 
-		const latestVoterStudentId = await ctx.db.eligibleVoter.findUnique({
-			where: { id: mostRecentVoter.id },
-			select: { studentId: true },
-		});
-		const studentIdEnding = latestVoterStudentId?.studentId.slice(-3) ?? "";
+		const studentIdEnding = mostRecentVoter.studentId.slice(-3);
 
 		return eligibleVoters.map((ev) => ({
 			...ev.election,
