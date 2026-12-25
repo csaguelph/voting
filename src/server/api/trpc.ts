@@ -8,6 +8,7 @@
  */
 
 import { initTRPC, TRPCError } from "@trpc/server";
+import type { Session } from "next-auth";
 import superjson from "superjson";
 import { ZodError, z } from "zod";
 
@@ -24,15 +25,30 @@ import { db } from "@/server/db";
  * This helper generates the "internals" for a tRPC context. The API handler and RSC clients each
  * wrap this and provides the required context.
  *
+ * Session resolution is lazy and cached per context so public procedures that never read the
+ * session do not trigger a database lookup via `auth()`.
+ *
  * @see https://trpc.io/docs/server/context
  */
-export const createTRPCContext = async (opts: { headers: Headers }) => {
-	const session = await auth();
+export const createTRPCContext = (opts: {
+	headers: Headers;
+	/** Pre-resolved session, used by test callers to bypass NextAuth lookups. */
+	session?: Session | null;
+}) => {
+	let sessionPromise: Promise<Session | null> | undefined;
+
+	const getSession = (): Promise<Session | null> => {
+		if (opts.session !== undefined) {
+			return Promise.resolve(opts.session);
+		}
+		sessionPromise ??= auth();
+		return sessionPromise;
+	};
 
 	return {
 		db,
-		session,
-		...opts,
+		headers: opts.headers,
+		getSession,
 	};
 };
 
@@ -105,8 +121,8 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
  * Public (unauthenticated) procedure
  *
  * This is the base piece you use to build new queries and mutations on your tRPC API. It does not
- * guarantee that a user querying is authorized, but you can still access user session data if they
- * are logged in.
+ * guarantee that a user querying is authorized, and does not eagerly fetch the session. Call
+ * `await ctx.getSession()` if a public procedure optionally needs session data.
  */
 export const publicProcedure = t.procedure.use(timingMiddleware);
 
@@ -120,14 +136,15 @@ export const publicProcedure = t.procedure.use(timingMiddleware);
  */
 export const protectedProcedure = t.procedure
 	.use(timingMiddleware)
-	.use(({ ctx, next }) => {
-		if (!ctx.session?.user) {
+	.use(async ({ ctx, next }) => {
+		const session = await ctx.getSession();
+		if (!session?.user) {
 			throw new TRPCError({ code: "UNAUTHORIZED" });
 		}
 		return next({
 			ctx: {
 				// infers the `session` as non-nullable
-				session: { ...ctx.session, user: ctx.session.user },
+				session: { ...session, user: session.user },
 			},
 		});
 	});
@@ -141,12 +158,13 @@ export const protectedProcedure = t.procedure
  */
 export const adminProcedure = t.procedure
 	.use(timingMiddleware)
-	.use(({ ctx, next }) => {
-		if (!ctx.session?.user) {
+	.use(async ({ ctx, next }) => {
+		const session = await ctx.getSession();
+		if (!session?.user) {
 			throw new TRPCError({ code: "UNAUTHORIZED" });
 		}
 
-		const userRole = ctx.session.user.role;
+		const userRole = session.user.role;
 		if (userRole !== "ADMIN" && userRole !== "CRO") {
 			throw new TRPCError({
 				code: "FORBIDDEN",
@@ -157,7 +175,7 @@ export const adminProcedure = t.procedure
 		return next({
 			ctx: {
 				// infers the `session` as non-nullable
-				session: { ...ctx.session, user: ctx.session.user },
+				session: { ...session, user: session.user },
 			},
 		});
 	});
@@ -168,11 +186,12 @@ export const adminProcedure = t.procedure
  */
 export const croProcedure = t.procedure
 	.use(timingMiddleware)
-	.use(({ ctx, next }) => {
-		if (!ctx.session?.user) {
+	.use(async ({ ctx, next }) => {
+		const session = await ctx.getSession();
+		if (!session?.user) {
 			throw new TRPCError({ code: "UNAUTHORIZED" });
 		}
-		if (ctx.session.user.role !== "CRO") {
+		if (session.user.role !== "CRO") {
 			throw new TRPCError({
 				code: "FORBIDDEN",
 				message: "CRO access required",
@@ -181,7 +200,7 @@ export const croProcedure = t.procedure
 		return next({
 			ctx: {
 				// infers the `session` as non-nullable
-				session: { ...ctx.session, user: ctx.session.user },
+				session: { ...session, user: session.user },
 			},
 		});
 	});
