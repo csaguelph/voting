@@ -32,19 +32,34 @@ const resultsKey = (electionId: string, version: string) =>
 	`${KEY_PREFIX}${electionId}:${version}`;
 
 /**
+ * Atomically read the global and per-election version keys and fetch the
+ * versioned results payload in a single Redis round-trip instead of two
+ * sequential HTTP calls (mget + get).
+ */
+const GET_CACHED_RESULTS_SCRIPT = `
+local globalVersion = redis.call("GET", KEYS[1]) or "0"
+local electionVersion = redis.call("GET", KEYS[2]) or "0"
+local version = globalVersion .. "." .. electionVersion
+local raw = redis.call("GET", ARGV[1] .. version)
+return { version, raw }
+`;
+
+/**
  * Read cached results. Returns the current cache version too: pass it to
  * setCachedElectionResults when caching results computed after this read.
  */
 export async function getCachedElectionResults<T>(
 	electionId: string,
 ): Promise<{ value: T | null; version: string }> {
-	const [globalVersion, electionVersion] = await redis.mget<(string | null)[]>(
-		GLOBAL_VERSION_KEY,
-		VERSION_PREFIX + electionId,
+	const [version, raw] = await redis.eval<[string], [string, string | null]>(
+		GET_CACHED_RESULTS_SCRIPT,
+		[GLOBAL_VERSION_KEY, VERSION_PREFIX + electionId],
+		[`${KEY_PREFIX}${electionId}:`],
 	);
-	const version = `${globalVersion ?? 0}.${electionVersion ?? 0}`;
-	const raw = await redis.get<string>(resultsKey(electionId, version));
-	return { value: raw == null ? null : superjson.parse<T>(raw), version };
+	return {
+		value: typeof raw === "string" ? superjson.parse<T>(raw) : null,
+		version,
+	};
 }
 
 /** Cache results computed after reading `version` from getCachedElectionResults */
