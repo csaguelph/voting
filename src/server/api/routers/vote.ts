@@ -399,42 +399,26 @@ export const voteRouter = createTRPCRouter({
 						});
 					}
 
-					const createdVotes: Array<{
-						ballotId: string;
-						voteData: unknown;
-						voteHash: string;
-						timestamp: Date;
-					}> = [];
-
-					// Create vote records with hashes
-					for (const vote of votes) {
+					// Pre-compute vote hashes and build records for a single batch insert
+					const voteRows = votes.map((vote) => ({
+						electionId: input.electionId,
+						ballotId: vote.ballotId,
+						voteData: vote.voteData,
 						// Generate vote hash (deterministic, no salt)
-						const voteHash = generateVoteHash({
+						voteHash: generateVoteHash({
 							electionId: input.electionId,
 							ballotId: vote.ballotId,
 							voteData: vote.voteData,
 							voterId: voter.studentId, // Use student ID for consistency
 							timestamp: now,
-						});
+						}),
+						timestamp: now,
+					}));
 
-						// Create vote record
-						await tx.vote.create({
-							data: {
-								electionId: input.electionId,
-								ballotId: vote.ballotId,
-								voteData: vote.voteData,
-								voteHash,
-								timestamp: now,
-							},
-						});
-
-						createdVotes.push({
-							ballotId: vote.ballotId,
-							voteData: vote.voteData,
-							voteHash,
-							timestamp: now,
-						});
-					}
+					// Batch-insert all vote records in a single DB round-trip
+					await tx.vote.createMany({
+						data: voteRows,
+					});
 
 					// Create audit log entry
 					await tx.auditLog.create({
@@ -469,7 +453,7 @@ export const voteRouter = createTRPCRouter({
 						});
 					}
 
-					return createdVotes;
+					return voteRows;
 				});
 
 				return {
