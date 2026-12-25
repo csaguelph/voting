@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isValidCollege } from "@/lib/constants/colleges";
 import { assertElectionNotDeleted, notDeleted } from "@/lib/elections/queries";
 import { invalidateCachedResults } from "@/lib/results/invalidate";
+import { invalidateCachedBallots } from "@/lib/voting/ballots-cache";
 import {
 	adminProcedure,
 	createTRPCRouter,
@@ -145,8 +146,11 @@ export const ballotRouter = createTRPCRouter({
 				},
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(input.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(input.electionId),
+				invalidateCachedBallots(input.electionId),
+			]);
 
 			return ballot;
 		}),
@@ -241,8 +245,11 @@ export const ballotRouter = createTRPCRouter({
 				},
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(existingBallot.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(existingBallot.electionId),
+				invalidateCachedBallots(existingBallot.electionId),
+			]);
 
 			return ballot;
 		}),
@@ -299,8 +306,11 @@ export const ballotRouter = createTRPCRouter({
 				},
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(ballot.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(ballot.electionId),
+				invalidateCachedBallots(ballot.electionId),
+			]);
 
 			return { success: true };
 		}),
@@ -356,8 +366,11 @@ export const ballotRouter = createTRPCRouter({
 				},
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(ballot.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(ballot.electionId),
+				invalidateCachedBallots(ballot.electionId),
+			]);
 
 			return candidate;
 		}),
@@ -421,8 +434,11 @@ export const ballotRouter = createTRPCRouter({
 				},
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(existingCandidate.ballot.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(existingCandidate.ballot.electionId),
+				invalidateCachedBallots(existingCandidate.ballot.electionId),
+			]);
 
 			return candidate;
 		}),
@@ -490,8 +506,11 @@ export const ballotRouter = createTRPCRouter({
 				},
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(existingCandidate.ballot.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(existingCandidate.ballot.electionId),
+				invalidateCachedBallots(existingCandidate.ballot.electionId),
+			]);
 
 			return candidate;
 		}),
@@ -571,8 +590,11 @@ export const ballotRouter = createTRPCRouter({
 				},
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(candidate.ballot.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(candidate.ballot.electionId),
+				invalidateCachedBallots(candidate.ballot.electionId),
+			]);
 
 			return { success: true };
 		}),
@@ -627,8 +649,11 @@ export const ballotRouter = createTRPCRouter({
 				},
 			});
 
-			// Results show ballot and candidate details
-			await invalidateCachedResults(input.electionId);
+			// Results and voting pages cache ballot and candidate details
+			await Promise.all([
+				invalidateCachedResults(input.electionId),
+				invalidateCachedBallots(input.electionId),
+			]);
 
 			return { success: true };
 		}),
