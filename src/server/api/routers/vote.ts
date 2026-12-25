@@ -132,6 +132,7 @@ export const voteRouter = createTRPCRouter({
 				ctx.db,
 				input.electionId,
 				userEmail,
+				{ includeStudentId: true },
 			);
 			if (!eligible || !voter) {
 				throw new TRPCError({
@@ -171,6 +172,7 @@ export const voteRouter = createTRPCRouter({
 							identityCheckFailures: 0,
 							identityLockedUntil: null,
 						},
+						select: { id: true },
 					});
 					return { status: "confirmed" as const };
 				}
@@ -204,6 +206,7 @@ export const voteRouter = createTRPCRouter({
 							identityCheckFailures: 0,
 							identityConfirmedAt: null,
 						},
+						select: { id: true },
 					});
 					await log(AuditAction.VOTER_IDENTITY_LOCKED, {
 						lockedUntil: until.toISOString(),
@@ -214,6 +217,7 @@ export const voteRouter = createTRPCRouter({
 				await tx.eligibleVoter.update({
 					where: { id: voter.id },
 					data: { identityCheckFailures: failures },
+					select: { id: true },
 				});
 				return {
 					status: "incorrect" as const,
@@ -305,7 +309,9 @@ export const voteRouter = createTRPCRouter({
 				eligible,
 				voter,
 				error: eligibilityError,
-			} = await checkVoterEligibility(ctx.db, input.electionId, voterEmail);
+			} = await checkVoterEligibility(ctx.db, input.electionId, voterEmail, {
+				includeStudentId: true,
+			});
 
 			if (!eligible || !voter) {
 				throw new TRPCError({
@@ -517,8 +523,19 @@ export const voteRouter = createTRPCRouter({
 						email: voterEmail,
 					},
 				},
-				include: {
-					election: true,
+				select: {
+					firstName: true,
+					lastName: true,
+					email: true,
+					hasVoted: true,
+					votedAt: true,
+					election: {
+						select: {
+							id: true,
+							name: true,
+							deletedAt: true,
+						},
+					},
 				},
 			});
 
@@ -571,7 +588,9 @@ export const voteRouter = createTRPCRouter({
 				email: voterEmail,
 				election: notDeleted,
 			},
-			include: {
+			select: {
+				hasVoted: true,
+				votedAt: true,
 				election: {
 					select: {
 						id: true,

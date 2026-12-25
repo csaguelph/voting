@@ -74,10 +74,17 @@ export const electionRouter = createTRPCRouter({
 	 * Get elections for authenticated user
 	 */
 	getMyElections: protectedProcedure.query(async ({ ctx }) => {
-		// Find elections where user is an eligible voter
+		// Find elections where user is an eligible voter (omit encrypted studentId
+		// so past elections aren't decrypted unnecessarily)
 		const eligibleVoters = await ctx.db.eligibleVoter.findMany({
 			where: { email: ctx.session.user.email ?? "", election: notDeleted },
-			include: {
+			select: {
+				id: true,
+				college: true,
+				firstName: true,
+				lastName: true,
+				hasVoted: true,
+				votedAt: true,
 				election: {
 					include: {
 						ballots: {
@@ -103,14 +110,15 @@ export const electionRouter = createTRPCRouter({
 		// end of the student ID is shown: voters type it to open their ballot,
 		// so whoever is holding their phone shouldn't be able to read it here.
 		const mostRecentVoter = eligibleVoters[0];
-		const studentInfo = mostRecentVoter
-			? {
-					studentIdEnding: mostRecentVoter.studentId.slice(-3),
-					college: mostRecentVoter.college,
-					firstName: mostRecentVoter.firstName,
-					lastName: mostRecentVoter.lastName,
-				}
-			: null;
+		if (!mostRecentVoter) {
+			return [];
+		}
+
+		const latestVoterStudentId = await ctx.db.eligibleVoter.findUnique({
+			where: { id: mostRecentVoter.id },
+			select: { studentId: true },
+		});
+		const studentIdEnding = latestVoterStudentId?.studentId.slice(-3) ?? "";
 
 		return eligibleVoters.map((ev) => ({
 			...ev.election,
@@ -121,10 +129,10 @@ export const electionRouter = createTRPCRouter({
 			hasVoted: ev.hasVoted,
 			votedAt: ev.votedAt,
 			// Use consistent student info from most recent record
-			studentIdEnding: studentInfo?.studentIdEnding ?? ev.studentId.slice(-3),
-			college: studentInfo?.college ?? ev.college,
-			firstName: studentInfo?.firstName ?? ev.firstName,
-			lastName: studentInfo?.lastName ?? ev.lastName,
+			studentIdEnding,
+			college: mostRecentVoter.college,
+			firstName: mostRecentVoter.firstName,
+			lastName: mostRecentVoter.lastName,
 		}));
 	}),
 });
