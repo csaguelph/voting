@@ -148,11 +148,17 @@ pnpm test:e2e
 
 They use `csa_voting_e2e_test` on the Compose database by default (set `E2E_DATABASE_URL` to change it) and wipe it at the start of each run. Failures leave a report in `playwright-report/`.
 
-### Hosted migrations
+### Hosted databases
 
-Vercel applies migrations at the end of each build (`next build && prisma migrate deploy`, set in the project's build settings), to whichever database that environment's `DATABASE_URL` points at.
+Production and previews share one Neon project, connected through Vercel:
 
-Prisma's migrations need a direct connection, not a pooled one. If `DATABASE_URL` is pooled, as on Neon, give the migration step the direct URL:
+- `production`: real election data, used only by the production deployment.
+- `staging`: seed data only, and the project's default branch.
+- `preview/<git-branch>`: a copy of `staging` for each preview deployment, deleted when its PR closes.
+
+Preview branches copy whichever branch is the default. **Never make `production` the default**, or every preview gets real voter data.
+
+Vercel applies migrations at the end of each build (set in the project's build settings). Migrations need a direct connection, not a pooled one, so that step uses `DATABASE_URL_UNPOOLED`. To run them by hand:
 
 ```bash
 DATABASE_URL="$DATABASE_URL_UNPOOLED" pnpm db:migrate
