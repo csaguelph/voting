@@ -9,13 +9,17 @@ const store = vi.hoisted(() => ({
 // Minimal in-memory Redis with the commands the ballots cache uses
 vi.mock("@upstash/redis", () => ({
 	Redis: class {
-		async get(key: string) {
+		async eval(_script: string, keys: string[], args: string[]) {
 			if (store.failNext) {
 				const err = store.failNext;
 				store.failNext = null;
 				throw err;
 			}
-			return store.values.get(key) ?? null;
+			const [versionKey] = keys;
+			const [prefix] = args;
+			const version = (versionKey ? store.values.get(versionKey) : null) ?? "0";
+			const raw = store.values.get(`${prefix ?? ""}${version}`) ?? null;
+			return [version, raw];
 		}
 		async set(key: string, value: string, opts: { ex: number }) {
 			if (store.failNext) {

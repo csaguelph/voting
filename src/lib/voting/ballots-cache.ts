@@ -30,6 +30,17 @@ const ballotsKey = (electionId: string, version: string) =>
 	`${KEY_PREFIX}${electionId}:${version}`;
 
 /**
+ * Atomically read the per-election version key and fetch the versioned
+ * ballots payload in a single Redis round-trip instead of two sequential
+ * HTTP calls.
+ */
+const GET_CACHED_BALLOTS_SCRIPT = `
+local electionVersion = redis.call("GET", KEYS[1]) or "0"
+local raw = redis.call("GET", ARGV[1] .. electionVersion)
+return { electionVersion, raw }
+`;
+
+/**
  * Read cached ballots for an election. Returns the current cache version too:
  * pass it to setCachedElectionBallots when caching ballots fetched after this
  * read.
@@ -37,10 +48,15 @@ const ballotsKey = (electionId: string, version: string) =>
 export async function getCachedElectionBallots<T>(
 	electionId: string,
 ): Promise<{ value: T | null; version: string }> {
-	const electionVersion = await redis.get<string>(VERSION_PREFIX + electionId);
-	const version = String(electionVersion ?? 0);
-	const raw = await redis.get<string>(ballotsKey(electionId, version));
-	return { value: raw == null ? null : superjson.parse<T>(raw), version };
+	const [version, raw] = await redis.eval<[string], [string, string | null]>(
+		GET_CACHED_BALLOTS_SCRIPT,
+		[VERSION_PREFIX + electionId],
+		[`${KEY_PREFIX}${electionId}:`],
+	);
+	return {
+		value: typeof raw === "string" ? superjson.parse<T>(raw) : null,
+		version,
+	};
 }
 
 /** Cache ballots fetched after reading `version` from getCachedElectionBallots */
