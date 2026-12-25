@@ -5,6 +5,8 @@ import { Geist } from "next/font/google";
 import { SessionProvider } from "next-auth/react";
 
 import { Toaster } from "@/components/ui/sonner";
+import { toClientSession } from "@/lib/auth/client-session";
+import { auth } from "@/server/auth";
 import { TRPCReactProvider } from "@/trpc/react";
 
 export const metadata: Metadata = {
@@ -23,13 +25,22 @@ const geist = Geist({
 	variable: "--font-geist-sans",
 });
 
-export default function RootLayout({
+export default async function RootLayout({
 	children,
 }: Readonly<{ children: React.ReactNode }>) {
+	// auth() is wrapped in React.cache(), so server pages/layouts reuse this lookup.
+	// Passing the resolved session (including null) skips the initial client
+	// GET /api/auth/session fetch on page load.
+	const session = toClientSession(await auth());
+
 	return (
 		<html lang="en" className={geist.variable}>
 			<body>
-				<SessionProvider>
+				<SessionProvider
+					session={session}
+					refetchOnWindowFocus={false}
+					refetchWhenOffline={false}
+				>
 					<TRPCReactProvider>{children}</TRPCReactProvider>
 					<Toaster />
 				</SessionProvider>
