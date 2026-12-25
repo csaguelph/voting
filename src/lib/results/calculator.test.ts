@@ -13,6 +13,7 @@ import {
 	calculateElectionResults,
 	calculateReferendumResults,
 	getResultsSummary,
+	type VoteForResults,
 } from "./calculator";
 
 beforeAll(() => {
@@ -687,6 +688,349 @@ describe("getResultsSummary", () => {
 			referendumsCount: 2,
 			referendumsPassed: 1,
 			turnout: { voted: 4, eligible: 10, percentage: 40 },
+		});
+	});
+});
+
+describe("aggregated (weighted) votes equivalence", () => {
+	const weighted = (count: number, voteData: unknown): VoteForResults => ({
+		voteData: voteData as VoteForResults["voteData"],
+		count,
+	});
+
+	it("matches expanded votes for single-candidate YES/NO/ABSTAIN ballots", () => {
+		const base = {
+			id: "single",
+			candidates: [candidate("c1", { name: "Ada" })],
+		};
+
+		const expanded = calculateBallotResults(
+			ballot({
+				...base,
+				votes: [...votes(7, YES), ...votes(3, NO), ...votes(5, ABSTAIN)],
+			}),
+		);
+		const aggregated = calculateBallotResults(
+			ballot({
+				...base,
+				votes: [weighted(7, YES), weighted(3, NO), weighted(5, ABSTAIN)],
+			}),
+		);
+		expect(aggregated).toEqual(expanded);
+		expect(aggregated.totalVotes).toBe(15);
+		expect(aggregated.totalCountedVotes).toBe(10);
+
+		// Tie
+		const expandedTie = calculateBallotResults(
+			ballot({
+				...base,
+				votes: [...votes(4, YES), ...votes(4, NO)],
+			}),
+		);
+		const aggregatedTie = calculateBallotResults(
+			ballot({
+				...base,
+				votes: [weighted(4, YES), weighted(4, NO)],
+			}),
+		);
+		expect(aggregatedTie).toEqual(expandedTie);
+		expect(aggregatedTie.candidates?.[0]?.isTied).toBe(true);
+
+		// Disqualified sole candidate
+		const disqualifiedBase = {
+			id: "single-dq",
+			candidates: [
+				candidate("c1", { status: "DISQUALIFIED", statusReason: "Late" }),
+			],
+		};
+		expect(
+			calculateBallotResults(
+				ballot({ ...disqualifiedBase, votes: [weighted(5, YES)] }),
+			),
+		).toEqual(
+			calculateBallotResults(
+				ballot({ ...disqualifiedBase, votes: votes(5, YES) }),
+			),
+		);
+	});
+
+	it("matches expanded votes for referendum ballots", () => {
+		const base = { id: "ref", type: "REFERENDUM" as const };
+		const expanded = calculateReferendumResults(
+			ballot({
+				...base,
+				votes: [...votes(60, YES), ...votes(40, NO), ...votes(25, ABSTAIN)],
+			}),
+		);
+		const aggregated = calculateReferendumResults(
+			ballot({
+				...base,
+				votes: [weighted(60, YES), weighted(40, NO), weighted(25, ABSTAIN)],
+			}),
+		);
+		expect(aggregated).toEqual(expanded);
+		expect(aggregated.totalVotes).toBe(125);
+		expect(aggregated.totalCountedVotes).toBe(100);
+
+		// Tied referendum
+		expect(
+			calculateReferendumResults(
+				ballot({ ...base, votes: [weighted(12, YES), weighted(12, NO)] }),
+			),
+		).toEqual(
+			calculateReferendumResults(
+				ballot({ ...base, votes: [...votes(12, YES), ...votes(12, NO)] }),
+			),
+		);
+	});
+
+	it("matches expanded votes for ranked single-seat ballots including abstentions and withdrawn candidates", () => {
+		const base = {
+			id: "exec",
+			candidates: [
+				candidate("a"),
+				candidate("b"),
+				candidate("c"),
+				candidate("w", { status: "WITHDRAWN" }),
+			],
+		};
+
+		const expanded = calculateBallotResults(
+			ballot({
+				...base,
+				votes: [
+					...votes(4, ranked("a")),
+					...votes(3, ranked("b")),
+					...votes(2, ranked("c", "b")),
+					...votes(3, ranked("w", "c", "a")),
+					...votes(2, ABSTAIN),
+				],
+			}),
+		);
+		const aggregated = calculateBallotResults(
+			ballot({
+				...base,
+				votes: [
+					weighted(4, ranked("a")),
+					weighted(3, ranked("b")),
+					weighted(2, ranked("c", "b")),
+					weighted(3, ranked("w", "c", "a")),
+					weighted(2, ABSTAIN),
+				],
+			}),
+		);
+
+		expect(aggregated).toEqual(expanded);
+		expect(aggregated.totalVotes).toBe(14);
+		expect(aggregated.totalCountedVotes).toBe(12);
+	});
+
+	it("matches expanded votes for single-seat ranked ties (pending lot, recorded draw, and LEGACY)", () => {
+		const base = {
+			id: "tied-single",
+			candidates: ["a", "b", "m"].map((id) => candidate(id)),
+		};
+		const expandedVotes = [
+			...votes(4, ranked("m")),
+			...votes(2, ranked("a", "b")),
+			...votes(2, ranked("b")),
+		];
+		const aggregatedVotes = [
+			weighted(4, ranked("m")),
+			weighted(2, ranked("a", "b")),
+			weighted(2, ranked("b")),
+		];
+
+		// Pending lot
+		expect(
+			calculateBallotResults(ballot({ ...base, votes: aggregatedVotes })),
+		).toEqual(
+			calculateBallotResults(ballot({ ...base, votes: expandedVotes })),
+		);
+
+		// Recorded draw
+		const tieBreakDraws = [
+			{
+				kind: "EXCLUSION" as const,
+				round: 1,
+				candidateIds: ["a", "b"],
+				selectedCandidateIds: ["a"],
+			},
+		];
+		expect(
+			calculateBallotResults(
+				ballot({ ...base, votes: aggregatedVotes, tieBreakDraws }),
+			),
+		).toEqual(
+			calculateBallotResults(
+				ballot({ ...base, votes: expandedVotes, tieBreakDraws }),
+			),
+		);
+
+		// LEGACY rule
+		expect(
+			calculateBallotResults(
+				ballot({ ...base, votes: aggregatedVotes }),
+				"LEGACY",
+			),
+		).toEqual(
+			calculateBallotResults(
+				ballot({ ...base, votes: expandedVotes }),
+				"LEGACY",
+			),
+		);
+	});
+
+	it("matches expanded votes for multi-seat Borda count, withdrawn candidates, and ties", () => {
+		// Borda count with a disqualified candidate
+		const bordaBase = {
+			id: "multi-borda",
+			seatsAvailable: 2,
+			candidates: [
+				candidate("a"),
+				candidate("b"),
+				candidate("c"),
+				candidate("d"),
+				candidate("x", { status: "DISQUALIFIED" }),
+			],
+		};
+		expect(
+			calculateBallotResults(
+				ballot({
+					...bordaBase,
+					votes: [
+						weighted(3, ranked("x", "a", "b", "c")),
+						weighted(2, ranked("c", "b")),
+						weighted(1, ranked("d")),
+					],
+				}),
+			),
+		).toEqual(
+			calculateBallotResults(
+				ballot({
+					...bordaBase,
+					votes: [
+						...votes(3, ranked("x", "a", "b", "c")),
+						...votes(2, ranked("c", "b")),
+						...votes(1, ranked("d")),
+					],
+				}),
+			),
+		);
+
+		// Score tie broken by first choices
+		const firstChoiceTieBase = {
+			id: "multi-fc",
+			seatsAvailable: 2,
+			candidates: ["a", "b", "c"].map((id) => candidate(id)),
+		};
+		expect(
+			calculateBallotResults(
+				ballot({
+					...firstChoiceTieBase,
+					votes: [weighted(3, ranked("a", "c")), weighted(2, ranked("b"))],
+				}),
+			),
+		).toEqual(
+			calculateBallotResults(
+				ballot({
+					...firstChoiceTieBase,
+					votes: [...votes(3, ranked("a", "c")), ...votes(2, ranked("b"))],
+				}),
+			),
+		);
+
+		// Exact tie on score and first choices (pending lot, recorded draw, LEGACY)
+		const lotTieBase = {
+			id: "multi-lot",
+			seatsAvailable: 2,
+			candidates: ["a", "b", "c"].map((id) => candidate(id)),
+		};
+		const expandedLotVotes = [
+			...votes(4, ranked("a")),
+			...votes(2, ranked("b")),
+			...votes(2, ranked("c")),
+		];
+		const aggregatedLotVotes = [
+			weighted(4, ranked("a")),
+			weighted(2, ranked("b")),
+			weighted(2, ranked("c")),
+		];
+
+		expect(
+			calculateBallotResults(
+				ballot({ ...lotTieBase, votes: aggregatedLotVotes }),
+			),
+		).toEqual(
+			calculateBallotResults(
+				ballot({ ...lotTieBase, votes: expandedLotVotes }),
+			),
+		);
+
+		const seatDraw = [
+			{
+				kind: "SEAT" as const,
+				round: 0,
+				candidateIds: ["b", "c"],
+				selectedCandidateIds: ["c"],
+			},
+		];
+		expect(
+			calculateBallotResults(
+				ballot({
+					...lotTieBase,
+					votes: aggregatedLotVotes,
+					tieBreakDraws: seatDraw,
+				}),
+			),
+		).toEqual(
+			calculateBallotResults(
+				ballot({
+					...lotTieBase,
+					votes: expandedLotVotes,
+					tieBreakDraws: seatDraw,
+				}),
+			),
+		);
+
+		expect(
+			calculateBallotResults(
+				ballot({ ...lotTieBase, votes: aggregatedLotVotes }),
+				"LEGACY",
+			),
+		).toEqual(
+			calculateBallotResults(
+				ballot({ ...lotTieBase, votes: expandedLotVotes }),
+				"LEGACY",
+			),
+		);
+	});
+
+	it("handles high-volume aggregated vote counts accurately", () => {
+		const result = calculateBallotResults(
+			ballot({
+				id: "large",
+				candidates: ["a", "b", "c"].map((id) => candidate(id)),
+				votes: [
+					weighted(12_000, ranked("a", "b")),
+					weighted(11_000, ranked("b", "a")),
+					weighted(7_000, ranked("c", "b")),
+				],
+			}),
+		);
+		const c = byId(result.candidates);
+
+		expect(result.totalVotes).toBe(30_000);
+		expect(result.totalCountedVotes).toBe(30_000);
+		expect(c.b).toMatchObject({
+			votes: 11_000,
+			finalRoundVotes: 18_000,
+			isWinner: true,
+		});
+		expect(c.a).toMatchObject({
+			votes: 12_000,
+			finalRoundVotes: 12_000,
+			isWinner: false,
 		});
 	});
 });

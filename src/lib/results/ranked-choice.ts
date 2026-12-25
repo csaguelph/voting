@@ -23,8 +23,9 @@
 export type TieBreakRule = "LEGACY" | "AUSTRALIAN";
 
 export interface RankedVote {
-	voteId: string;
+	voteId?: string;
 	rankings: string[]; // Ordered list of candidate IDs (1st choice, 2nd choice, etc.)
+	weight?: number; // Number of identical ballots represented (defaults to 1)
 }
 
 export interface RoundResult {
@@ -106,7 +107,8 @@ export function calculateRankedChoice(
 	rule: TieBreakRule = "AUSTRALIAN",
 ): RankedChoiceResult {
 	const tieBreaks: TieBreak[] = [];
-	if (votes.length === 0) {
+	const totalVotes = votes.reduce((sum, v) => sum + (v.weight ?? 1), 0);
+	if (totalVotes === 0) {
 		return {
 			winner: null,
 			rounds: [],
@@ -125,11 +127,6 @@ export function calculateRankedChoice(
 	const rounds: RoundResult[] = [];
 	let roundNumber = 1;
 
-	// Keep track of each vote's current preference
-	const votePreferences = new Map<string, string[]>(
-		votes.map((v) => [v.voteId, v.rankings]),
-	);
-
 	while (activeCandidates.size > 0) {
 		// Count votes for each active candidate based on current preferences
 		const voteCounts = new Map<string, number>();
@@ -139,15 +136,20 @@ export function calculateRankedChoice(
 
 		let totalActiveVotes = 0;
 
-		for (const [_voteId, rankings] of votePreferences.entries()) {
+		for (const vote of votes) {
+			const weight = vote.weight ?? 1;
+			if (weight <= 0) continue;
 			// Find the highest-ranked candidate who is still active
-			const currentChoice = rankings.find((candidateId) =>
+			const currentChoice = vote.rankings.find((candidateId) =>
 				activeCandidates.has(candidateId),
 			);
 
 			if (currentChoice) {
-				voteCounts.set(currentChoice, (voteCounts.get(currentChoice) ?? 0) + 1);
-				totalActiveVotes++;
+				voteCounts.set(
+					currentChoice,
+					(voteCounts.get(currentChoice) ?? 0) + weight,
+				);
+				totalActiveVotes += weight;
 			}
 		}
 
@@ -172,7 +174,7 @@ export function calculateRankedChoice(
 				winner: candidatesWithMaxVotes[0] ?? null,
 				rounds,
 				finalCounts: voteCounts,
-				totalVotes: votes.length,
+				totalVotes,
 				isTie,
 				tieBreaks,
 			};
@@ -191,7 +193,7 @@ export function calculateRankedChoice(
 				winner: Array.from(activeCandidates)[0] ?? null,
 				rounds,
 				finalCounts: voteCounts,
-				totalVotes: votes.length,
+				totalVotes,
 				isTie: false,
 				tieBreaks,
 			};
@@ -246,7 +248,7 @@ export function calculateRankedChoice(
 					winner: null,
 					rounds,
 					finalCounts: voteCounts,
-					totalVotes: votes.length,
+					totalVotes,
 					isTie: true,
 					tieBreaks,
 					pendingLot: { round: roundNumber, candidateIds: tied },
@@ -282,7 +284,7 @@ export function calculateRankedChoice(
 		winner: null,
 		rounds,
 		finalCounts: new Map(),
-		totalVotes: votes.length,
+		totalVotes,
 		isTie: true,
 		tieBreaks,
 	};
