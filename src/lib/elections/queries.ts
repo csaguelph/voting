@@ -71,3 +71,104 @@ export async function buildCollegeVotedMap(
 	}
 	return map;
 }
+
+export interface VoterCollegeGroupRow {
+	college: string;
+	hasVoted: boolean;
+	_count: number;
+}
+
+export interface AggregatedVoterTurnout {
+	totalEligibleVoters: number;
+	totalVoted: number;
+	totalNotVoted: number;
+	turnoutPercentage: number;
+	collegeData: Array<{
+		college: string;
+		eligible: number;
+		voted: number;
+		turnoutPercentage: number;
+	}>;
+	byCollege: Array<{
+		college: string;
+		totalVoters: number;
+		totalVoted: number;
+	}>;
+	collegeEligibleMap: Map<string, number>;
+	votedByCanonicalCollege: Map<string, number>;
+}
+
+/**
+ * Derive total turnout, per-college breakdowns, and canonical college maps
+ * from a single `eligibleVoter.groupBy({ by: ["college", "hasVoted"], _count: true })`
+ * result. Preserves raw college keys in `collegeData`/`byCollege` and sums
+ * raw variants under their canonical college in `collegeEligibleMap` and
+ * `votedByCanonicalCollege`.
+ */
+export function aggregateVoterTurnout(
+	rows: ReadonlyArray<VoterCollegeGroupRow>,
+): AggregatedVoterTurnout {
+	let totalEligibleVoters = 0;
+	let totalVoted = 0;
+	const rawByCollege = new Map<string, { eligible: number; voted: number }>();
+	const collegeEligibleMap = new Map<string, number>();
+	const votedByCanonicalCollege = new Map<string, number>();
+
+	for (const row of rows) {
+		const count = row._count;
+		totalEligibleVoters += count;
+		if (row.hasVoted) {
+			totalVoted += count;
+		}
+
+		const raw = rawByCollege.get(row.college) ?? { eligible: 0, voted: 0 };
+		raw.eligible += count;
+		if (row.hasVoted) {
+			raw.voted += count;
+		}
+		rawByCollege.set(row.college, raw);
+
+		const canonical = getCanonicalCollege(row.college) ?? row.college;
+		collegeEligibleMap.set(
+			canonical,
+			(collegeEligibleMap.get(canonical) ?? 0) + count,
+		);
+		if (row.hasVoted) {
+			votedByCanonicalCollege.set(
+				canonical,
+				(votedByCanonicalCollege.get(canonical) ?? 0) + count,
+			);
+		}
+	}
+
+	const collegeData = Array.from(
+		rawByCollege,
+		([college, { eligible, voted }]) => ({
+			college,
+			eligible,
+			voted,
+			turnoutPercentage: eligible > 0 ? (voted / eligible) * 100 : 0,
+		}),
+	);
+
+	const byCollege = Array.from(
+		rawByCollege,
+		([college, { eligible, voted }]) => ({
+			college,
+			totalVoters: eligible,
+			totalVoted: voted,
+		}),
+	);
+
+	return {
+		totalEligibleVoters,
+		totalVoted,
+		totalNotVoted: totalEligibleVoters - totalVoted,
+		turnoutPercentage:
+			totalEligibleVoters > 0 ? (totalVoted / totalEligibleVoters) * 100 : 0,
+		collegeData,
+		byCollege,
+		collegeEligibleMap,
+		votedByCanonicalCollege,
+	};
+}
