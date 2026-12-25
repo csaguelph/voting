@@ -1,0 +1,33 @@
+name: clean up preview database
+
+# Vercel gives each PR's preview its own Neon branch, but only deletes it once
+# the deployment expires. Neon limits how many branches we can have, so delete
+# the PR's branch as soon as it closes.
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  delete-branch:
+    runs-on: ubuntu-latest
+    # PRs from forks can't read the API key
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      API: https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/branches
+      BRANCH: preview/${{ github.head_ref }}
+    steps:
+      - name: Delete the PR's Neon branch
+        # Explicit bash turns on pipefail, so a failed API call fails the job
+        shell: bash
+        run: |
+          id=$(curl -fsS -H "Authorization: Bearer $NEON_API_KEY" "$API" |
+            jq -r --arg name "$BRANCH" '.branches[] | select(.name == $name) | .id')
+          if [ -z "$id" ]; then
+            echo "No Neon branch named $BRANCH"
+            exit 0
+          fi
+          curl -fsS -o /dev/null -X DELETE -H "Authorization: Bearer $NEON_API_KEY" "$API/$id"
+          echo "Deleted $BRANCH"
