@@ -33,30 +33,72 @@ export enum VoteErrorCode {
 	INVALID_VOTE = "INVALID_VOTE",
 }
 
+type EligibleVoterWithElection = Prisma.EligibleVoterGetPayload<{
+	include: { election: true };
+}>;
+
+type EligibleVoterWithoutStudentId = Prisma.EligibleVoterGetPayload<{
+	include: { election: true };
+	omit: { studentId: true; studentIdHash: true };
+}>;
+
+type VoterEligibilityResult<T> = {
+	eligible: boolean;
+	voter?: T;
+	error?: VoteValidationError;
+};
+
 /**
- * Check if a voter is eligible for an election
+ * Check if a voter is eligible for an election.
+ * Omits the encrypted `studentId` by default to avoid unnecessary AES
+ * decryption; pass `{ includeStudentId: true }` when the caller needs it.
  */
 export async function checkVoterEligibility(
 	db: PrismaClient,
 	electionId: string,
 	voterEmail: string,
-): Promise<{
-	eligible: boolean;
-	voter?: Prisma.EligibleVoterGetPayload<{ include: { election: true } }>;
-	error?: VoteValidationError;
-}> {
+	options: { includeStudentId: true },
+): Promise<VoterEligibilityResult<EligibleVoterWithElection>>;
+export async function checkVoterEligibility(
+	db: PrismaClient,
+	electionId: string,
+	voterEmail: string,
+	options?: { includeStudentId?: false },
+): Promise<VoterEligibilityResult<EligibleVoterWithoutStudentId>>;
+export async function checkVoterEligibility(
+	db: PrismaClient,
+	electionId: string,
+	voterEmail: string,
+	options?: { includeStudentId?: boolean },
+): Promise<
+	VoterEligibilityResult<
+		EligibleVoterWithElection | EligibleVoterWithoutStudentId
+	>
+> {
 	// Find the voter record
-	const voter = await db.eligibleVoter.findUnique({
-		where: {
-			electionId_email: {
-				electionId,
-				email: voterEmail,
-			},
+	const where = {
+		electionId_email: {
+			electionId,
+			email: voterEmail,
 		},
-		include: {
-			election: true,
-		},
-	});
+	};
+	const voter = options?.includeStudentId
+		? await db.eligibleVoter.findUnique({
+				where,
+				include: {
+					election: true,
+				},
+			})
+		: await db.eligibleVoter.findUnique({
+				where,
+				omit: {
+					studentId: true,
+					studentIdHash: true,
+				},
+				include: {
+					election: true,
+				},
+			});
 
 	// Not registered for this election, or the election was deleted
 	if (!voter || voter.election.deletedAt) {

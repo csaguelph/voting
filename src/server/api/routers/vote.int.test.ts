@@ -117,17 +117,24 @@ describe("vote.castVotes", () => {
 				votes: ctx.fullBallot,
 			});
 
-			expect(result).toMatchObject({ success: true, voteCount: 4 });
+			expect(result).toMatchObject({
+				success: true,
+				voteCount: 4,
+				reported: false,
+			});
 			const votes = await db.vote.findMany();
 			expect(votes.map((v) => v.ballotId).sort()).toEqual(
 				ctx.fullBallot.map((v) => v.ballotId).sort(),
+			);
+			expect(votes.map((v) => v.timestamp)).toEqual(
+				Array.from({ length: ctx.fullBallot.length }, () => result.votedAt),
 			);
 
 			const voter = await db.eligibleVoter.findUniqueOrThrow({
 				where: { id: ctx.voter.id },
 			});
 			expect(voter.hasVoted).toBe(true);
-			expect(voter.votedAt).not.toBeNull();
+			expect(voter.votedAt).toEqual(result.votedAt);
 		});
 
 		it("returns receipt hashes that verify against the stored votes", async () => {
@@ -137,11 +144,15 @@ describe("vote.castVotes", () => {
 				votes: ctx.fullBallot,
 			});
 
+			expect(result.votes).toHaveLength(ctx.fullBallot.length);
 			for (const receipt of result.votes) {
 				const stored = await db.vote.findUniqueOrThrow({
 					where: { voteHash: receipt.voteHash },
 				});
+				expect(stored.electionId).toBe(ctx.election.id);
 				expect(stored.ballotId).toBe(receipt.ballotId);
+				expect(stored.timestamp).toEqual(result.votedAt);
+				expect(receipt.timestamp).toEqual(result.votedAt);
 				expect(
 					verifyVoteHash(receipt.voteHash, {
 						electionId: ctx.election.id,

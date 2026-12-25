@@ -98,6 +98,39 @@ describe("admin.importVoters", () => {
 	});
 });
 
+describe("admin.getVoters", () => {
+	it("omits studentId and studentIdHash from returned rows", async () => {
+		const election = await createElection();
+		const { caller } = await signedInAs("ADMIN");
+		await caller.admin.importVoters({ electionId: election.id, voters });
+
+		const result = await caller.admin.getVoters({ electionId: election.id });
+		expect(result.voters).toHaveLength(2);
+		for (const voter of result.voters) {
+			expect("studentId" in voter).toBe(false);
+			expect("studentIdHash" in voter).toBe(false);
+		}
+	});
+
+	it("finds voters by exact student ID via studentIdHash, as well as name or email", async () => {
+		const election = await createElection();
+		const { caller } = await signedInAs("ADMIN");
+		await caller.admin.importVoters({ electionId: election.id, voters });
+
+		const byStudentId = await caller.admin.getVoters({
+			electionId: election.id,
+			search: " 1234567 ",
+		});
+		expect(byStudentId.voters.map((v) => v.email)).toEqual(["ada@uoguelph.ca"]);
+
+		const byName = await caller.admin.getVoters({
+			electionId: election.id,
+			search: "turing",
+		});
+		expect(byName.voters.map((v) => v.email)).toEqual(["alan@uoguelph.ca"]);
+	});
+});
+
 describe("pausing voting (isActive)", () => {
 	const window = () => ({
 		startTime: new Date(Date.now() + 60_000),

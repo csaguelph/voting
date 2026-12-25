@@ -22,6 +22,12 @@ import {
 } from "@/components/ui/table";
 import { COLLEGES, collegeName } from "@/lib/constants/colleges";
 import {
+	IMPORT_CHUNK_SIZE,
+	type ImportProgress,
+	type ImportSummaryData,
+	importVotersInChunks,
+} from "@/lib/csv/chunk-import";
+import {
 	getCSVStats,
 	getPreviewRows,
 	type ParseResult,
@@ -33,35 +39,52 @@ import { api, type RouterOutputs } from "@/trpc/react";
 
 const ERRORS_SHOWN = 20;
 
+interface ImportFailureState {
+	message: string;
+	imported: number;
+	total: number;
+}
+
 /**
  * Add voters from a CSV file. Every row is checked in the browser first, and
- * nothing is saved unless they all pass. Handles 30,000+ rows.
+ * nothing is saved unless they all pass. Handles 30,000+ rows by uploading in
+ * sequential chunks.
  */
 export function CSVUpload({ electionId }: { electionId: string }) {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [checking, setChecking] = useState(false);
+	const [importing, setImporting] = useState(false);
+	const [importProgress, setImportProgress] = useState<ImportProgress | null>(
+		null,
+	);
+	const [importSummary, setImportSummary] = useState<ImportSummaryData | null>(
+		null,
+	);
+	const [importError, setImportError] = useState<ImportFailureState | null>(
+		null,
+	);
 	const [result, setResult] = useState<ParseResult | null>(null);
 	const [readError, setReadError] = useState<string | null>(null);
 	const router = useRouter();
 	const utils = api.useUtils();
 
-	const importVoters = api.admin.importVoters.useMutation({
-		onSuccess: async () => {
-			// Keep the success message, but don't offer the same file again
-			setResult(null);
-			if (inputRef.current) inputRef.current.value = "";
-			await Promise.all([
-				utils.admin.getVoters.invalidate({ electionId }),
-				utils.admin.getMonitoringData.invalidate({ electionId }),
-			]);
-			router.refresh();
-		},
-	});
+	const importVoters = api.admin.importVoters.useMutation();
+
+	const refreshVoterViews = async () => {
+		await Promise.all([
+			utils.admin.getVoters.invalidate({ electionId }),
+			utils.admin.getMonitoringData.invalidate({ electionId }),
+		]);
+		router.refresh();
+	};
 
 	const checkFile = async (file: File | undefined) => {
 		importVoters.reset();
 		setResult(null);
 		setReadError(null);
+		setImportSummary(null);
+		setImportError(null);
+		setImportProgress(null);
 		if (!file) return;
 		setChecking(true);
 		try {
@@ -72,6 +95,44 @@ export function CSVUpload({ electionId }: { electionId: string }) {
 			);
 		} finally {
 			setChecking(false);
+		}
+	};
+
+	const handleImport = async () => {
+		if (importing || !result?.validation.valid) return;
+		setImporting(true);
+		setImportSummary(null);
+		setImportError(null);
+		setImportProgress({ done: 0, total: result.data.length });
+
+		try {
+			const outcome = await importVotersInChunks({
+				electionId,
+				voters: result.data,
+				replaceExisting: false,
+				sendChunk: (input) => importVoters.mutateAsync(input),
+				onProgress: setImportProgress,
+			});
+
+			if (outcome.ok) {
+				setImportSummary(outcome.summary);
+				// Keep the success message, but don't offer the same file again
+				setResult(null);
+				if (inputRef.current) inputRef.current.value = "";
+				await refreshVoterViews();
+			} else {
+				setImportError({
+					message: outcome.error.message,
+					imported: outcome.imported,
+					total: outcome.total,
+				});
+				if (outcome.completedChunks > 0) {
+					await refreshVoterViews();
+				}
+			}
+		} finally {
+			setImporting(false);
+			setImportProgress(null);
 		}
 	};
 
@@ -93,7 +154,7 @@ export function CSVUpload({ electionId }: { electionId: string }) {
 						ref={inputRef}
 						type="file"
 						accept=".csv,text/csv"
-						disabled={checking || importVoters.isPending}
+						disabled={checking || importing}
 						onChange={(e) => void checkFile(e.target.files?.[0])}
 					/>
 				)}
@@ -101,26 +162,45 @@ export function CSVUpload({ electionId }: { electionId: string }) {
 
 			<div role="status" className="space-y-4 empty:hidden">
 				{checking && <p>Checking the file…</p>}
-				{importVoters.isPending && <p>Importing voters…</p>}
-				{importVoters.isSuccess && <ImportSummary {...importVoters.data} />}
+				{importing && (
+					<p>
+						{importProgress && importProgress.total > IMPORT_CHUNK_SIZE
+							? `Importing ${formatCount(importProgress.done)} of ${plural(importProgress.total, "voter")}…`
+							: "Importing voters…"}
+					</p>
+				)}
+				{!importing && importSummary && <ImportSummary {...importSummary} />}
 			</div>
-			{(readError ?? importVoters.error) && (
-				<Alert variant="destructive" role="alert" title="Nothing was imported">
-					<p>{readError ?? importVoters.error?.message}</p>
+			{!importing && (readError || importError) && (
+				<Alert
+					variant="destructive"
+					role="alert"
+					title={
+						importError && importError.imported > 0
+							? "Import stopped partway through"
+							: "Nothing was imported"
+					}
+				>
+					{importError && importError.imported > 0 ? (
+						<>
+							<p>
+								Imported {formatCount(importError.imported)} of{" "}
+								{plural(importError.total, "voter")} before the import failed.
+								Import the file again to add the rest.
+							</p>
+							<p>{importError.message}</p>
+						</>
+					) : (
+						<p>{readError ?? importError?.message}</p>
+					)}
 				</Alert>
 			)}
 			{result &&
 				(result.validation.valid ? (
 					<ValidFile
 						result={result}
-						importing={importVoters.isPending}
-						onImport={() =>
-							importVoters.mutate({
-								electionId,
-								voters: result.data,
-								replaceExisting: false,
-							})
-						}
+						importing={importing}
+						onImport={() => void handleImport()}
 					/>
 				) : (
 					<FileErrors validation={result.validation} />

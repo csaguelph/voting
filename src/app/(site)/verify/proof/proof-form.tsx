@@ -16,6 +16,10 @@ import { LabelledField } from "@/components/ui/labelled-field";
 import { Loading } from "@/components/ui/message";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+	isWebCryptoAvailable,
+	verifyMerkleProofAsync,
+} from "@/lib/crypto/merkle-verify";
 import { formatDateInAppTz } from "@/lib/datetime";
 import { api } from "@/trpc/react";
 
@@ -68,10 +72,21 @@ export function ProofVerificationForm() {
 				voteHash: forHash,
 			});
 			setProof(result.proof);
-			// Verify it straight away
-			setVerificationResult(
-				await utils.proof.verifyProof.fetch({ proof: result.proof }),
-			);
+			// Verify locally with Web Crypto to avoid a redundant server round-trip
+			// (falling back to the server only if Web Crypto is unavailable).
+			if (isWebCryptoAvailable()) {
+				const valid = await verifyMerkleProofAsync(result.proof);
+				setVerificationResult({
+					valid,
+					message: valid
+						? "Proof is valid - vote was included in the Merkle tree"
+						: "Proof is invalid - vote may not have been included",
+				});
+			} else {
+				setVerificationResult(
+					await utils.proof.verifyProof.fetch({ proof: result.proof }),
+				);
+			}
 		} catch (error) {
 			console.error("Error generating proof:", error);
 			setVerificationResult({
