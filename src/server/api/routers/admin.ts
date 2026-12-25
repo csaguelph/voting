@@ -401,7 +401,7 @@ export const adminRouter = createTRPCRouter({
 				college?: string;
 				hasVoted?: boolean;
 				OR?: Array<{
-					studentId?: { contains: string; mode: "insensitive" };
+					studentIdHash?: string;
 					firstName?: { contains: string; mode: "insensitive" };
 					lastName?: { contains: string; mode: "insensitive" };
 					email?: { contains: string; mode: "insensitive" };
@@ -415,12 +415,13 @@ export const adminRouter = createTRPCRouter({
 				where.college = input.college;
 			}
 
-			if (input.search) {
+			const search = input.search?.trim();
+			if (search) {
 				where.OR = [
-					{ studentId: { contains: input.search, mode: "insensitive" } },
-					{ firstName: { contains: input.search, mode: "insensitive" } },
-					{ lastName: { contains: input.search, mode: "insensitive" } },
-					{ email: { contains: input.search, mode: "insensitive" } },
+					{ studentIdHash: hashStudentId(search) },
+					{ firstName: { contains: search, mode: "insensitive" } },
+					{ lastName: { contains: search, mode: "insensitive" } },
+					{ email: { contains: search, mode: "insensitive" } },
 				];
 			}
 
@@ -429,6 +430,7 @@ export const adminRouter = createTRPCRouter({
 				ctx.db.eligibleVoter.count({ where }),
 				ctx.db.eligibleVoter.findMany({
 					where,
+					omit: { studentId: true, studentIdHash: true },
 					skip,
 					take: input.pageSize,
 					// id breaks ties, so pages never overlap or skip a voter

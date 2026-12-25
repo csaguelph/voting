@@ -20,6 +20,11 @@ export const voterRouter = createTRPCRouter({
 						email: ctx.session.user.email ?? "",
 					},
 				},
+				select: {
+					hasVoted: true,
+					votedAt: true,
+					college: true,
+				},
 			});
 
 			return {
