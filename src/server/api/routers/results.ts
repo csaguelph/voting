@@ -1,12 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import {
-	assertElectionNotDeleted,
-	buildCollegeEligibleMap,
-	buildCollegeVotedMap,
-	notDeleted,
-} from "@/lib/elections/queries";
+import { assertElectionNotDeleted, notDeleted } from "@/lib/elections/queries";
 import { invalidateCachedResults } from "@/lib/results/invalidate";
 import {
 	getCachedElectionResults,
@@ -39,7 +34,14 @@ async function computeElectionResults(db: PrismaClient, electionId: string) {
 			message: "Election not found",
 		});
 	}
-	const { election, ballots, eligibleVotersCount, votedCount } = data;
+	const {
+		election,
+		ballots,
+		eligibleVotersCount,
+		votedCount,
+		collegeEligibleMap,
+		collegeVotedMap,
+	} = data;
 
 	let settings = await db.globalSettings.findUnique({
 		where: { id: "global" },
@@ -54,10 +56,6 @@ async function computeElectionResults(db: PrismaClient, electionId: string) {
 			},
 		});
 	}
-	const [collegeEligibleMap, collegeVotedMap] = await Promise.all([
-		buildCollegeEligibleMap(db, electionId),
-		buildCollegeVotedMap(db, electionId),
-	]);
 
 	const results = calculateElectionResults(
 		election,
