@@ -667,6 +667,7 @@ export const adminRouter = createTRPCRouter({
 				ballotStats,
 				/** Students who voted on each day (YYYY-MM-DD, Toronto time) */
 				votedByDay,
+				endTime: election.endTime,
 				lastUpdated: new Date(),
 			};
 		}),

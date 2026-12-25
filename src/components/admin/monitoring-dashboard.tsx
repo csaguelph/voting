@@ -46,7 +46,16 @@ export function MonitoringDashboard({
 }) {
 	const { data, error } = api.admin.getMonitoringData.useQuery(
 		{ electionId },
-		{ refetchInterval: () => (endTime > new Date() ? 30_000 : false) },
+		{
+			// Keep polling until we have a server read taken after the current
+			// deadline, so final pre-close votes aren't missed and deadline
+			// extensions made in another tab keep refreshing automatically.
+			refetchInterval: (query) => {
+				const latest = query.state.data;
+				if (!latest) return 30_000;
+				return latest.lastUpdated <= latest.endTime ? 30_000 : false;
+			},
+		},
 	);
 
 	if (!data) {
@@ -58,6 +67,7 @@ export function MonitoringDashboard({
 	}
 
 	const now = data.lastUpdated;
+	const currentEndTime = data.endTime ?? endTime;
 	const votedOn = (date: Date) =>
 		data.votedByDay.find(({ day }) => day === formatDateForInput(date))
 			?.voted ?? 0;
@@ -67,7 +77,7 @@ export function MonitoringDashboard({
 	const [deadlineLabel, deadline] =
 		startTime > now
 			? (["Opens in", startTime] as const)
-			: (["Closes in", endTime] as const);
+			: (["Closes in", currentEndTime] as const);
 
 	return (
 		<>
@@ -91,7 +101,7 @@ export function MonitoringDashboard({
 							: `${plural(short, "ballot")} still short`
 					}
 				/>
-				{endTime > now ? (
+				{currentEndTime > now ? (
 					<Stat
 						label={deadlineLabel}
 						value={formatTimeLeft(deadline.getTime() - now.getTime())}
@@ -101,7 +111,7 @@ export function MonitoringDashboard({
 					<Stat
 						label="Voting"
 						value="Closed"
-						detail={formatSpokenInAppTz(endTime)}
+						detail={formatSpokenInAppTz(currentEndTime)}
 					/>
 				)}
 			</Stats>
@@ -189,7 +199,9 @@ export function MonitoringDashboard({
 
 			<p className="text-sm text-muted-foreground">
 				Updated at {formatTimeInAppTz(now)}.
-				{endTime > now ? " Refreshes every 30 seconds." : " Voting has closed."}
+				{currentEndTime >= now
+					? " Refreshes every 30 seconds."
+					: " Voting has closed."}
 			</p>
 		</>
 	);
