@@ -17,9 +17,11 @@ export default async function VotersPage({
 }) {
 	await requireAdmin();
 	const { electionId } = await params;
-	const election = await api.election.getById({ id: electionId });
+	const [election, stats] = await Promise.all([
+		api.election.getById({ id: electionId }),
+		api.admin.getVoterStats({ electionId }),
+	]);
 	if (!election) notFound();
-	const stats = await api.admin.getVoterStats({ electionId });
 
 	return (
 		<Page title="Voters" description={election.name}>

@@ -2,11 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { getCanonicalCollege } from "@/lib/constants/colleges";
 import { APP_TIMEZONE } from "@/lib/datetime";
-import {
-	buildCollegeEligibleMap,
-	buildCollegeVotedMap,
-	notDeleted,
-} from "@/lib/elections/queries";
+import { aggregateVoterTurnout, notDeleted } from "@/lib/elections/queries";
 import { invalidateCachedResults } from "@/lib/results/invalidate";
 import { hashStudentId } from "@/lib/voting/hash";
 import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
@@ -462,46 +458,25 @@ export const adminRouter = createTRPCRouter({
 				});
 			}
 
-			// Get total counts
-			const [totalVoters, totalVoted] = await Promise.all([
-				ctx.db.eligibleVoter.count({
-					where: { electionId: input.electionId },
-				}),
-				ctx.db.eligibleVoter.count({
-					where: { electionId: input.electionId, hasVoted: true },
-				}),
-			]);
-
-			// Get breakdown by college
-			const colleges = await ctx.db.eligibleVoter.groupBy({
-				by: ["college"],
+			const voterRows = await ctx.db.eligibleVoter.groupBy({
+				by: ["college", "hasVoted"],
 				where: { electionId: input.electionId },
 				_count: true,
 			});
 
-			// Get voted count per college
-			const votedByCollege = await ctx.db.eligibleVoter.groupBy({
-				by: ["college"],
-				where: { electionId: input.electionId, hasVoted: true },
-				_count: true,
-			});
-
-			const votedMap = new Map(
-				votedByCollege.map((v) => [v.college, v._count]),
-			);
-
-			const byCollege = colleges.map((c) => ({
-				college: c.college,
-				totalVoters: c._count,
-				totalVoted: votedMap.get(c.college) ?? 0,
-			}));
+			const {
+				totalEligibleVoters: totalVoters,
+				totalVoted,
+				totalNotVoted,
+				turnoutPercentage,
+				byCollege,
+			} = aggregateVoterTurnout(voterRows);
 
 			return {
 				totalVoters,
 				totalVoted,
-				totalNotVoted: totalVoters - totalVoted,
-				turnoutPercentage:
-					totalVoters > 0 ? (totalVoted / totalVoters) * 100 : 0,
+				totalNotVoted,
+				turnoutPercentage,
 				byCollege,
 			};
 		}),
@@ -580,15 +555,37 @@ export const adminRouter = createTRPCRouter({
 				});
 			}
 
-			// Get election with ballots
-			const election = await ctx.db.election.findUnique({
-				where: { id: input.electionId },
-				include: {
-					ballots: {
-						orderBy: [{ order: "asc" }, { createdAt: "asc" }],
-					},
-				},
-			});
+			const [election, existingSettings, voterRows, votedByDay] =
+				await Promise.all([
+					// Get election with ballots
+					ctx.db.election.findUnique({
+						where: { id: input.electionId },
+						include: {
+							ballots: {
+								orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+							},
+						},
+					}),
+					// Get global settings for quorum percentages
+					ctx.db.globalSettings.findUnique({
+						where: { id: "global" },
+					}),
+					// Single grouped scan for total turnout, per-college turnout, and quorum maps
+					ctx.db.eligibleVoter.groupBy({
+						by: ["college", "hasVoted"],
+						where: { electionId: input.electionId },
+						_count: true,
+					}),
+					// votedAt is stored in UTC without a time zone
+					ctx.db.$queryRaw<{ day: string; voted: number }[]>`
+						SELECT to_char("votedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${APP_TIMEZONE}, 'YYYY-MM-DD') AS day,
+							COUNT(*)::int AS voted
+						FROM eligible_voters
+						WHERE "electionId" = ${input.electionId} AND "votedAt" IS NOT NULL
+						GROUP BY 1
+						ORDER BY 1
+					`,
+				]);
 
 			if (!election) {
 				throw new TRPCError({
@@ -597,77 +594,26 @@ export const adminRouter = createTRPCRouter({
 				});
 			}
 
-			// Get global settings for quorum percentages
-			let settings = await ctx.db.globalSettings.findUnique({
-				where: { id: "global" },
-			});
-
 			// Create default settings if they don't exist
-			if (!settings) {
-				settings = await ctx.db.globalSettings.create({
+			const settings =
+				existingSettings ??
+				(await ctx.db.globalSettings.create({
 					data: {
 						id: "global",
 						executiveQuorum: 10,
 						directorQuorum: 10,
 						referendumQuorum: 20,
 					},
-				});
-			}
+				}));
 
-			// Get total eligible voters
-			const totalEligibleVoters = await ctx.db.eligibleVoter.count({
-				where: { electionId: input.electionId },
-			});
-
-			// Get total voters who have voted
-			const totalVoted = await ctx.db.eligibleVoter.count({
-				where: { electionId: input.electionId, hasVoted: true },
-			});
-
-			// Calculate turnout by college
-			const collegeStats = await ctx.db.eligibleVoter.groupBy({
-				by: ["college"],
-				where: { electionId: input.electionId },
-				_count: true,
-			});
-
-			const votedByCollege = await ctx.db.eligibleVoter.groupBy({
-				by: ["college"],
-				where: { electionId: input.electionId, hasVoted: true },
-				_count: true,
-			});
-
-			const votedMap = new Map(
-				votedByCollege.map((v) => [v.college, v._count]),
-			);
-
-			const [collegeEligibleMap, votedByCanonicalCollege] = await Promise.all([
-				buildCollegeEligibleMap(ctx.db, input.electionId),
-				buildCollegeVotedMap(ctx.db, input.electionId),
-			]);
-
-			// votedAt is stored in UTC without a time zone
-			const votedByDay = await ctx.db.$queryRaw<
-				{ day: string; voted: number }[]
-			>`
-				SELECT to_char("votedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${APP_TIMEZONE}, 'YYYY-MM-DD') AS day,
-					COUNT(*)::int AS voted
-				FROM eligible_voters
-				WHERE "electionId" = ${input.electionId} AND "votedAt" IS NOT NULL
-				GROUP BY 1
-				ORDER BY 1
-			`;
-
-			const collegeData = collegeStats.map((c) => {
-				const voted = votedMap.get(c.college) ?? 0;
-				const eligible = c._count;
-				return {
-					college: c.college,
-					eligible,
-					voted,
-					turnoutPercentage: eligible > 0 ? (voted / eligible) * 100 : 0,
-				};
-			});
+			const {
+				totalEligibleVoters,
+				totalVoted,
+				turnoutPercentage,
+				collegeData,
+				collegeEligibleMap,
+				votedByCanonicalCollege,
+			} = aggregateVoterTurnout(voterRows);
 
 			// Calculate ballot-level statistics
 			const ballotStats = election.ballots.map((ballot) => {
@@ -716,10 +662,7 @@ export const adminRouter = createTRPCRouter({
 			return {
 				totalEligibleVoters,
 				totalVoted,
-				turnoutPercentage:
-					totalEligibleVoters > 0
-						? (totalVoted / totalEligibleVoters) * 100
-						: 0,
+				turnoutPercentage,
 				collegeData,
 				ballotStats,
 				/** Students who voted on each day (YYYY-MM-DD, Toronto time) */

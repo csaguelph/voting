@@ -32,7 +32,7 @@ import { api, type RouterOutputs } from "@/trpc/react";
 type BallotQuorum =
 	RouterOutputs["admin"]["getMonitoringData"]["ballotStats"][number];
 
-/** Turnout and quorum, refreshed every 30 seconds */
+/** Turnout and quorum, refreshed every 30 seconds while voting hasn't ended */
 export function MonitoringDashboard({
 	electionId,
 	startTime,
@@ -46,7 +46,7 @@ export function MonitoringDashboard({
 }) {
 	const { data, error } = api.admin.getMonitoringData.useQuery(
 		{ electionId },
-		{ refetchInterval: 30_000 },
+		{ refetchInterval: () => (endTime > new Date() ? 30_000 : false) },
 	);
 
 	if (!data) {
@@ -188,7 +188,8 @@ export function MonitoringDashboard({
 			</Columns>
 
 			<p className="text-sm text-muted-foreground">
-				Updated at {formatTimeInAppTz(now)}. Refreshes every 30 seconds.
+				Updated at {formatTimeInAppTz(now)}.
+				{endTime > now ? " Refreshes every 30 seconds." : " Voting has closed."}
 			</p>
 		</>
 	);
